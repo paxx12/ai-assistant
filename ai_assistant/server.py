@@ -164,7 +164,7 @@ class Assistant:
         self.mr = Moonraker(cfg.moonraker_url, cfg.moonraker_db, socket_path=cfg.moonraker_socket)
         self.journal = Journal(cfg.journal_file)
         self.providers = providers.ProviderStore(cfg.provider_file)
-        self.signin = providers.OpenRouterSignIn(self.providers)
+        self.signin = providers.OpenRouterSignIn(self.providers, self.cfg.printer_name)
         self._last = threading.local()
         self.toolbox = Toolbox(cfg, self.mr, self.journal, self.confirm, self.ask, self.report)
         self.confirmations = {}
@@ -592,7 +592,7 @@ class Assistant:
                     pass
             os.makedirs(self.cfg.sessions_dir, exist_ok=True)
             self.providers = providers.ProviderStore(self.cfg.provider_file)
-            self.signin = providers.OpenRouterSignIn(self.providers)
+            self.signin = providers.OpenRouterSignIn(self.providers, self.cfg.printer_name)
             knowledge.ensure_user_files(self.cfg)
         self._publish_queue()
         self.bus.publish({"type": "wiped"})
@@ -925,7 +925,7 @@ class Assistant:
     def setup_state(self):
         return self.providers.public()
 
-    def setup_action(self, name, body):
+    def setup_action(self, name, body, host=""):
         """Raises providers.ProviderError with a message safe to show."""
         p = self.providers
         if name == "provider":
@@ -940,7 +940,7 @@ class Assistant:
         elif name == "disconnect":
             p.disconnect(body.get("provider"))
         elif name == "openrouter/start":
-            return self.signin.start()
+            return self.signin.start(host)
         elif name == "openrouter/exchange":
             self.signin.exchange(str(body.get("code", "")))
         else:
@@ -1012,7 +1012,7 @@ class Assistant:
             elif origin and method == "prompts/list":
                 result = {"prompts": [{"name": PROMPT_NAME, "title": "Printer assistant",
                                        "description": "The printer rules, the owner's instructions and the index of "
-                                                      "documents (llms.txt), to start an agent on " + self.cfg.printer_name + "."}]}
+                                                      "documents (llms.txt), to start an agent on this " + self.cfg.printer_name + "."}]}
             elif origin and method == "prompts/get":
                 if params.get("name") != PROMPT_NAME:
                     return {"jsonrpc": "2.0", "id": mid, "error": {"code": -32602, "message": "Unknown prompt"}}
@@ -1207,7 +1207,10 @@ def make_handler(app):
                     return self._json(200, {"models": providers.list_models(app.providers)})
                 if name == "":
                     return self._json(200, app.setup_state())
-                result = app.setup_action(name, body or {})
+                # the address the panel was opened at labels the OpenRouter key, e.g. u1.home
+                host = self.headers.get("Host") or ""
+                host = host if host.endswith("]") else host.rsplit(":", 1)[0]
+                result = app.setup_action(name, body or {}, host)
             except providers.ProviderError as e:
                 return self._json(400, {"error": str(e)})
             self._json(404 if result is None else 200, result if result is not None else {"error": "not found"})

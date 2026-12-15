@@ -41,7 +41,8 @@ PRESETS = {
 
 OPENROUTER_AUTH_URL = "https://openrouter.ai/auth"
 OPENROUTER_KEYS_URL = "https://openrouter.ai/api/v1/auth/keys"
-KEY_LABEL = "Ask AI"
+KEY_LABEL = "Ask AI"  # + ": <printer name> (<address>)" on the OpenRouter key
+KEY_LABEL_MAX = 80
 PKCE_LIFETIME = 600
 KEY_RE = re.compile(r"^[\x21-\x7e]{8,512}$")
 CODE_RE = re.compile(r"^[A-Za-z0-9._~-]{6,512}$")
@@ -355,8 +356,9 @@ class OpenRouterSignIn:
     callback_url, the user pastes the code OpenRouter displays. The verifier stays
     in memory, is used once, and expires after 10 minutes."""
 
-    def __init__(self, store, clock=time.time):
+    def __init__(self, store, printer_name="", clock=time.time):
         self.store = store
+        self.printer_name = printer_name
         self.clock = clock
         self.lock = threading.Lock()
         self.pending = None
@@ -365,12 +367,19 @@ class OpenRouterSignIn:
     def challenge(verifier):
         return base64.urlsafe_b64encode(hashlib.sha256(verifier.encode("ascii")).digest()).rstrip(b"=").decode()
 
-    def start(self):
+    def label(self, host=""):
+        """How the key is named on openrouter.ai/keys: which printer, at which address."""
+        host = re.sub(r"[^A-Za-z0-9.:\[\]-]", "", host or "")[:40]
+        name = " ".join(str(self.printer_name or "").split())
+        text = KEY_LABEL + (f": {name}" if name else "") + (f" ({host})" if host else "")
+        return text[:KEY_LABEL_MAX]
+
+    def start(self, host=""):
         verifier = base64.urlsafe_b64encode(secrets.token_bytes(48)).rstrip(b"=").decode()
         with self.lock:
             self.pending = {"verifier": verifier, "expires": self.clock() + PKCE_LIFETIME}
         query = urllib.parse.urlencode({"code_challenge": self.challenge(verifier),
-                                        "code_challenge_method": "S256", "key_label": KEY_LABEL},
+                                        "code_challenge_method": "S256", "key_label": self.label(host)},
                                        quote_via=urllib.parse.quote)
         return {"url": OPENROUTER_AUTH_URL + "?" + query, "expires_in": PKCE_LIFETIME}
 

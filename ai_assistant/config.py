@@ -37,7 +37,7 @@ class Config:
     llms_d_dir: str = ""
     # the built-in rules: the package's prompt.md unless the host gives its own
     prompt_file: str = str(PACKAGE_DIR / "prompt.md")
-    printer_name: str = "this 3D printer"
+    printer_name: str = "3D printer"  # short, e.g. "Snapmaker U1": "this <name>" in prompts
     # where the host's own settings for the assistant are (the panel links there)
     settings_url: str = ""
     settings_label: str = ""
@@ -103,7 +103,8 @@ def parser():
     p.add_argument("--docs", default="", metavar="DIR", help="llms.txt and the documents it links")
     p.add_argument("--docs-d", default="", metavar="DIR", help="feature documents (drop-ins)")
     p.add_argument("--prompt", default=d.prompt_file, metavar="FILE", help="the built-in rules")
-    p.add_argument("--printer-name", default=d.printer_name, metavar="NAME")
+    p.add_argument("--printer-name", default=d.printer_name, metavar="NAME",
+                   help="short, e.g. 'Voron 2.4'; prompts say 'this NAME', the OpenRouter key is labelled with it")
     p.add_argument("--settings-url", default="", metavar="URL",
                    help="the host's page that turns the assistant on and sets its model API")
     p.add_argument("--settings-label", default="", metavar="TEXT", help="that page's name, for the link")

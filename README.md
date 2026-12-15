@@ -59,7 +59,7 @@ ai-assistant --state-dir /var/lib/ai-assistant --user-dir ~/printer_data/config/
 | `--docs DIR` | none | `llms.txt` and the documents it links |
 | `--docs-d DIR` | none | feature documents (drop-ins), listed under Features in `llms.txt` |
 | `--prompt FILE` | `ai_assistant/prompt.md` | the built-in rules |
-| `--printer-name NAME` | `this 3D printer` | how prompts name the printer |
+| `--printer-name NAME` | `3D printer` | a short name, such as `Voron 2.4`: prompts say "this NAME", and the OpenRouter key is labelled `Ask AI: NAME (address)` |
 | `--settings-url URL`, `--settings-label TEXT` | none | the host's page for these settings; the panel links it |
 | `--plugin FILE` | none | a host plugin; repeat for more |
 | `--llm-url URL`, `--llm-key KEY`, `--llm-model MODEL` | none | the model API. Without it, the user connects a provider in the panel. `AI_ASSISTANT_LLM_KEY` also sets the key |

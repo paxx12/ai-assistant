@@ -96,7 +96,7 @@ def mcp_prompt(cfg, origin):
     Contains no key or token; the notes are not part of it, because no tool reads them.
     Over MCP_PROMPT_MAX characters, the entry descriptions of llms.txt go first, the
     links stay."""
-    head = (f"Your agent is now assisting with {cfg.printer_name} through the MCP server "
+    head = (f"Your agent is now assisting with this {cfg.printer_name} through the MCP server "
             f"`printer` at {origin}/assistant/api/mcp (streamable HTTP). The user reads your answers "
             f"outside the printer's web page: link its pages with the full address, {origin}/ "
             "followed by the path.\n\n")

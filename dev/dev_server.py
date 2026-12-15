@@ -79,8 +79,8 @@ def main():
         # the demo has no OpenRouter page: issue the code DEMO-CODE for the challenge
         _start = providers.OpenRouterSignIn.start
 
-        def start(self):
-            r = _start(self)
+        def start(self, host=""):
+            r = _start(self, host)
             challenge = providers.OpenRouterSignIn.challenge(self.pending["verifier"])
             fake.codes["DEMO-CODE"] = challenge
             r["url"] = f"http://127.0.0.1:{args.port}/assistant/"  # no OpenRouter page here
