@@ -1458,10 +1458,11 @@ class ChatTests(ProviderBase):
 
 
 class ChatLimitTests(ProviderBase):
-    """At most MAX_CHATS conversations on the printer, shared by every browser."""
+    """At most cfg.max_chats conversations on the printer, shared by every browser."""
 
     def setUp(self):
         super().setUp()
+        self.cfg.max_chats = 2
         self.app, self.base = self.serve(api=True)
 
     def drive(self, turn):
@@ -1575,6 +1576,25 @@ class ChatLimitTests(ProviderBase):
         self.assertEqual(self.post("/api/cancel", {})[1], {"cancelled": True})
         self.idle()
         self.assertEqual(self.post("/api/chat/delete", {"id": "chat-bbbbbbbb"})[0], 200)
+
+    def test_chats_are_ordered_by_last_access(self):
+        self.cfg.max_chats = 50
+        for i, sid in enumerate(("chat-aaaaaaaa", "chat-bbbbbbbb", "chat-cccccccc")):
+            self.save_chat(sid, f"question {i}")
+            past = time.time() - 300 + i * 10
+            os.utime(self.app._session_path(sid), (past, past))
+        self.assertEqual([c["id"] for c in self.chats()["chats"]], ["chat-cccccccc", "chat-bbbbbbbb", "chat-aaaaaaaa"])
+        _json("GET", self.base + "/api/session/chat-aaaaaaaa")  # opened
+        order = [c["id"] for c in self.chats()["chats"]]
+        self.assertEqual(order[0], "chat-aaaaaaaa")
+        self.assertEqual(self.post("/api/chat", {"session": "chat-bbbbbbbb", "message": "QUICK b"})[0], 202)  # written to
+        self.idle()
+        self.assertEqual(self.chats()["chats"][0]["id"], "chat-bbbbbbbb")
+        self.assertEqual(self.chats()["max"], 50)
+        self.post("/api/chat/delete", {"id": "chat-aaaaaaaa"})
+        self.assertFalse(os.path.exists(os.path.join(self.cfg.sessions_dir, "chat-aaaaaaaa.seen")))
+        _json("GET", self.base + "/api/session/never-saved-1")  # opening a chat that does not exist marks nothing
+        self.assertFalse(os.path.exists(os.path.join(self.cfg.sessions_dir, "never-saved-1.seen")))
 
     def test_delete_all_data_keeps_the_assistant_on(self):
         self.save_chat("chat-aaaaaaaa", "first")

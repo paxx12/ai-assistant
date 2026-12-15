@@ -637,10 +637,10 @@
 
   // ---- chats: the printer keeps at most two --------------------------------------------
 
-  var chats = [], maxChats = 2;
+  var chats = [], maxChats = 50;
 
   function refreshChats() {
-    return api('GET', '/chats').then(function (r) { chats = r.chats || []; maxChats = r.max || 2; renderChats(); return r; })
+    return api('GET', '/chats').then(function (r) { chats = r.chats || []; maxChats = r.max || 50; renderChats(); return r; })
       .catch(function () {});
   }
 
@@ -736,7 +736,7 @@
       b.className = 'side-chat' + (c.id === sessionId && view !== 'settings' ? ' on' : '');
       var t = document.createElement('span'); t.className = 't'; t.textContent = c.title || 'Chat';
       var m = document.createElement('span'); m.className = 'm';
-      m.textContent = c.fresh ? 'Not sent yet' : c.busy ? 'Answering' : c.queued ? c.queued + ' queued' : ago(c.updated);
+      m.textContent = c.fresh ? 'Not sent yet' : c.busy ? 'Answering' : c.queued ? c.queued + ' queued' : ago(c.accessed || c.updated);
       b.title = c.title || 'Chat';
       b.append(t, m);
       if (c.busy) { var d = document.createElement('span'); d.className = 'dot'; b.appendChild(d); }
@@ -1001,7 +1001,7 @@
     question = null;
     log.innerHTML = '';
     renderChats();
-    loadSession();
+    loadSession().then(refreshChats);  // opened: first in the list
   }
 
   function newChat() {

@@ -50,6 +50,9 @@ class Config:
     llm_key: str = ""
     llm_model: str = ""
     turn_timeout: int = 600
+    # chats kept on the printer, shared by every browser; at the limit the panel asks
+    # which one to replace
+    max_chats: int = 50
     confirm_timeout: int = 180
     ask_timeout: int = 600
 
@@ -115,6 +118,7 @@ def parser():
                    help="its key (or AI_ASSISTANT_LLM_KEY)")
     p.add_argument("--llm-model", default="", metavar="MODEL")
     p.add_argument("--turn-timeout", type=int, default=d.turn_timeout, metavar="SECONDS")
+    p.add_argument("--max-chats", type=int, default=d.max_chats, metavar="N", help="chats kept (at least 1)")
     return p
 
 
@@ -130,4 +134,4 @@ def from_args(argv=None):
                   llms_dir=a.docs, llms_d_dir=a.docs_d, prompt_file=a.prompt, printer_name=a.printer_name,
                   settings_url=a.settings_url, settings_label=a.settings_label,
                   plugins=a.plugin, llm_url=url, llm_key=a.llm_key, llm_model=a.llm_model if url else "",
-                  turn_timeout=a.turn_timeout)
+                  turn_timeout=a.turn_timeout, max_chats=max(1, a.max_chats))

@@ -17,7 +17,8 @@ behind the web interface's login (for example nginx auth_request against Moonrak
   POST /api/answer                 {id, text} -> reply to the agent's ask_user question
   POST /api/cancel                 stops the running turn (queued messages continue)
   POST /api/confirm                {id, approve}
-  GET  /api/chats                  the stored chats (at most MAX_CHATS): id, title, updated, busy, queued
+  GET  /api/chats                  the stored chats (at most --max-chats), last accessed first: id, title,
+                                   updated, accessed, busy, queued
   POST /api/chat/delete, /api/reset  {id}|{session} -> delete a chat that is idle (409 while it answers or has queued messages)
   POST /api/chat/clear              {id}|{session} -> clear an idle chat but keep its slot
   GET  /api/user-files             {prompt, notes}: the owner's instructions and notes ({text, max})
@@ -72,7 +73,6 @@ PROMPT_NAME = "printer_assistant"
 MAX_MESSAGE = 8000
 # The printer keeps at most this many conversations, shared by every browser.
 # Messages are still answered one at a time. MCP clients on a PC are not chats.
-MAX_CHATS = 2
 # The chat: the panel runs the agent loop step by step, so an answer stops when its
 # tab goes away. A turn with no step for this long is ended, so it does not block others.
 WEB_IDLE = 90
@@ -275,7 +275,7 @@ class Assistant:
             json.dump(data, f)
         os.replace(tmp, self._session_path(data["id"]))
 
-    # ---- chats: at most MAX_CHATS --------------------------------------------------
+    # ---- chats: at most cfg.max_chats --------------------------------------------------
 
     def _chat_ids(self):
         """Every chat that exists or is about to: stored, answering, being started or
@@ -294,6 +294,24 @@ class Assistant:
                 ids.add(self.starting)
             ids.update(q["session"] for q in self.queue)
         return ids
+
+    # When a chat was last opened or written to: a marker file beside it, so opening a
+    # chat does not rewrite it.
+    def touch_chat(self, sid):
+        if not os.path.exists(self._session_path(sid)):
+            return
+        try:
+            with open(os.path.join(self.cfg.sessions_dir, sid + ".seen"), "a"):
+                pass
+            os.utime(os.path.join(self.cfg.sessions_dir, sid + ".seen"))
+        except OSError:
+            pass
+
+    def chat_accessed(self, sid, updated):
+        try:
+            return max(updated, os.stat(os.path.join(self.cfg.sessions_dir, sid + ".seen")).st_mtime)
+        except OSError:
+            return updated
 
     def list_chats(self):
         with self.turn_lock:
@@ -315,19 +333,22 @@ class Assistant:
                 first, updated = first_queued[sid]["message"], first_queued[sid]["time"]
             out.append({"id": sid, "title": self.chat_title(sid) or " ".join((first or "").split())[:60],
                         "named": bool(self.chat_title(sid)), "updated": updated,
+                        "accessed": self.chat_accessed(sid, updated),
                         "busy": sid == busy or sid == self.starting, "queued": queued.get(sid, 0),
                         "compact": len((data or {}).get("llm") or []) >= COMPACT_MIN})
-        return sorted(out, key=lambda c: -c["updated"])
+        return sorted(out, key=lambda c: -c["accessed"])
 
     def submit_chat(self, sid, message, page, interrupt=False):
-        """submit(), but a message for a new chat is refused when MAX_CHATS exist.
+        """submit(), but a message for a new chat is refused when cfg.max_chats exist.
         Admission and enqueue happen under one lock, so two first messages at the
         same time cannot make a third chat."""
         with self.chat_lock:
             ids = self._chat_ids()
-            if sid not in ids and len(ids) >= MAX_CHATS:
+            if sid not in ids and len(ids) >= self.cfg.max_chats:
                 raise ChatLimit(self.list_chats())
-            return self.submit(sid, message, page, interrupt)
+            result = self.submit(sid, message, page, interrupt)
+        self.touch_chat(sid)  # written to: first in the list
+        return result
 
     def delete_chat(self, sid):
         """Remove a chat that is not answering and has no queued messages. Returns False
@@ -338,7 +359,7 @@ class Assistant:
                         or any(q["session"] == sid for q in self.queue):
                     raise ChatBusy()
             exists = os.path.exists(self._session_path(sid))
-            for suffix in (".json", ".json.tmp", ".title"):
+            for suffix in (".json", ".json.tmp", ".title", ".seen"):
                 try:
                     os.remove(os.path.join(self.cfg.sessions_dir, sid + suffix))
                 except FileNotFoundError:
@@ -1221,7 +1242,7 @@ def make_handler(app):
             if url.path == "/api/user-files":
                 return self._json(200, app.user_files())
             if url.path == "/api/chats":
-                return self._json(200, {"max": MAX_CHATS, "chats": app.list_chats()})
+                return self._json(200, {"max": app.cfg.max_chats, "chats": app.list_chats()})
             if url.path == "/api/printer.mcpb":
                 origin = self._page_origin(url.query)
                 if not origin:
@@ -1265,6 +1286,7 @@ def make_handler(app):
                 return self._events(int(parse_qs(url.query).get("since", ["0"])[0] or 0))
             m = re.match(r"^/api/session/([^/]+)$", url.path)
             if m and SESSION_RE.match(m.group(1)):
+                app.touch_chat(m.group(1))  # opened: first in the list
                 return self._json(200, app.load_session(m.group(1)))
             m = re.match(r"^/api/image/([^/]+)$", url.path)
             if m and IMAGE_RE.match(m.group(1)):
@@ -1307,9 +1329,9 @@ def make_handler(app):
                 try:
                     result = app.submit_chat(sid, message, body.get("page") or {}, bool(body.get("interrupt")))
                 except ChatLimit as e:
-                    return self._json(409, {"error": f"The printer keeps at most {MAX_CHATS} chats. "
+                    return self._json(409, {"error": f"The printer keeps at most {app.cfg.max_chats} chats. "
                                                      "Switch to one of them or replace one.",
-                                            "max": MAX_CHATS, "chats": e.chats})
+                                            "max": app.cfg.max_chats, "chats": e.chats})
                 except RuntimeError:
                     return self._json(409, {"error": "The assistant is busy with another message."})
                 except ValueError as e:
