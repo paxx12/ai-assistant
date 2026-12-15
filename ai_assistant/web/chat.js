@@ -1183,7 +1183,7 @@
     if (!list.length) {
       if (ctx.app && ctx.app !== 'fluidd' && ctx.app !== 'mainsail') list.push('What is this page for?');
       if (printing) list.push('How is my print going?', 'Check the print on the camera');
-      else list.push('What can you help me with?', 'Is the printer ready to print?');
+      else list.push('Why did my last print fail?', 'Is the printer ready to print?', 'What can you help me with?');
     }
     list.forEach(function (q) {
       var b = document.createElement('button');
