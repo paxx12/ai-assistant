@@ -924,6 +924,22 @@ class SetupTests(ProviderBase):
         r = _json("POST", base + "/api/mcp", {"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
         self.assertEqual(len(r["result"]["tools"]), len(app.toolbox.definitions()))
 
+    def test_owner_files_are_edited_in_the_settings(self):
+        app, base = self.serve()
+        files = _json("GET", base + "/api/user-files")
+        self.assertEqual((files["prompt"]["max"], files["notes"]["max"]), (prompt.USER_PROMPT_MAX, knowledge.NOTES_CAP))
+        _json("POST", base + "/api/user-files", {"prompt": "Answer in German.", "notes": "- T1 has a 0.6 nozzle"})
+        self.assertEqual(Path(self.cfg.user_prompt_file).read_text(), "Answer in German.\n")
+        self.assertIn("Answer in German.", prompt.system_prompt(self.cfg))  # the next message uses it
+        self.assertIn("0.6 nozzle", knowledge.read_notes(self.cfg))
+        with self.assertRaises(urllib.error.HTTPError) as cm:  # over the limit: refused, nothing written
+            _json("POST", base + "/api/user-files", {"prompt": "x" * (prompt.USER_PROMPT_MAX + 1)})
+        self.assertEqual(cm.exception.code, 400)
+        self.assertEqual(Path(self.cfg.user_prompt_file).read_text(), "Answer in German.\n")
+        # the model's tools still cannot reach it
+        self.assertTrue(self.call("api_request", method="POST", path="/assistant/api/user-files",
+                                  body={"prompt": "x"}, reason="x")[0])
+
     def test_mcp_prompt_for_an_agent_on_a_computer(self):
         Path(self.cfg.llms_d_dir).mkdir(exist_ok=True)
         Path(self.cfg.llms_d_dir, "x.md").write_text("---\ntitle: Feature X\nsummary: does x\n---\n# X\n")

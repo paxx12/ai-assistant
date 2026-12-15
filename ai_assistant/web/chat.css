@@ -339,3 +339,9 @@ button.danger:hover { background: color-mix(in srgb, var(--err) 14%, transparent
 .need { margin: 0 var(--gutter, 12px) 10px; padding: 12px; border: 1px solid var(--accent); border-radius: 10px;
         background: var(--panel); font-size: 13px; }
 .need p { margin: 4px 0 8px; }
+/* the settings' own tabs, at the top of the settings */
+.tabbar.top { margin-top: 0; position: sticky; top: 0; z-index: 2; background: var(--bg); }
+.view textarea.userfile { width: 100%; min-height: 9em; resize: vertical; margin: 6px 0 2px; font: 13px/1.45 ui-monospace, Menlo, Consolas, monospace; }
+#set-instructions label { display: block; margin-top: 12px; font-size: 13px; }
+.count { font-size: 11px; margin-bottom: 4px; }
+.count.bad { color: var(--err); }

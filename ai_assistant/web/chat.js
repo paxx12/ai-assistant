@@ -1232,10 +1232,59 @@
     return settingsOpen ? 'settings' : 'chat';
   }
 
-  function openSettings() {
+  function openSettings(tab) {
+    if (tab) showSet(tab);
     settingsOpen = true;
     applyView(status);
   }
+
+  // The settings' own tabs: Chat (the model), Instructions, Computer (MCP), Data.
+  var SET_TABS = ['chat', 'instructions', 'mcp', 'data'];
+  function showSet(t) {
+    if (SET_TABS.indexOf(t) < 0) t = 'chat';
+    try { localStorage.setItem('ask-ai-settings-tab', t); } catch (e) { /* private mode */ }
+    document.querySelectorAll('#settings-tabs [role=tab]').forEach(function (b) {
+      var on = b.dataset.set === t;
+      b.setAttribute('aria-selected', on ? 'true' : 'false');
+      b.tabIndex = on ? 0 : -1;
+    });
+    SET_TABS.forEach(function (id) { $('set-' + id).hidden = id !== t; });
+    if (t === 'instructions') loadUserFiles();
+    if (t === 'mcp' && clients) clients.show();
+  }
+
+  // Instructions and notes: the owner's files on the printer, edited here.
+  var userFiles = null;
+  function countLine(id, max) {
+    var n = $(id).value.replace(/<!--[\s\S]*?-->/g, '').trim().length;
+    $(id + '-count').textContent = n.toLocaleString() + ' of ' + max.toLocaleString() + ' characters are sent';
+    $(id + '-count').classList.toggle('bad', n > max);
+  }
+  function loadUserFiles() {
+    if ($('user-save').dataset.dirty === '1') return;  // keep what is being typed
+    api('GET', '/user-files').then(function (f) {
+      userFiles = f;
+      $('user-prompt').value = f.prompt.text;
+      $('user-notes').value = f.notes.text;
+      countLine('user-prompt', f.prompt.max);
+      countLine('user-notes', f.notes.max);
+    }).catch(function (e) { $('user-status').textContent = e.message; });
+  }
+  ['user-prompt', 'user-notes'].forEach(function (id) {
+    $(id).addEventListener('input', function () {
+      $('user-save').dataset.dirty = '1';
+      $('user-status').textContent = 'Not saved';
+      if (userFiles) countLine(id, userFiles[id === 'user-prompt' ? 'prompt' : 'notes'].max);
+    });
+  });
+  $('user-save').addEventListener('click', function () {
+    $('user-save').disabled = true;
+    api('POST', '/user-files', { prompt: $('user-prompt').value, notes: $('user-notes').value }).then(function () {
+      $('user-save').dataset.dirty = '';
+      $('user-status').textContent = 'Saved. The next message uses them.';
+    }).catch(function (e) { $('user-status').textContent = e.message; })
+      .then(function () { $('user-save').disabled = false; });
+  });
 
   // In the chat: a card that says the chat needs a model provider, with the way to it.
   function renderNeed(s) {
@@ -1247,7 +1296,7 @@
       '<p class="muted">OpenRouter has free models; you sign in once and the printer keeps the key. ' +
       'Google Gemini, Groq or your own OpenAI-compatible server work too.</p>' +
       '<div class="row"><button type="button" class="primary">Connect a provider</button></div>';
-    box.querySelector('button').addEventListener('click', openSettings);
+    box.querySelector('button').addEventListener('click', function () { openSettings('chat'); });
   }
 
   // The model API is connected in this panel unless the host gives one.
@@ -1317,6 +1366,20 @@
   }
 
   function initSettings() {
+    var st = Array.prototype.slice.call(document.querySelectorAll('#settings-tabs [role=tab]'));
+    st.forEach(function (b, i) {
+      b.addEventListener('click', function () { showSet(b.dataset.set); });
+      b.addEventListener('keydown', function (e) {
+        var n = e.key === 'ArrowRight' ? (i + 1) % st.length : e.key === 'ArrowLeft' ? (i + st.length - 1) % st.length : null;
+        if (n === null) return;
+        e.preventDefault();
+        showSet(st[n].dataset.set);
+        st[n].focus();
+      });
+    });
+    var saved = null;
+    try { saved = localStorage.getItem('ask-ai-settings-tab'); } catch (e) { /* private mode */ }
+    showSet(saved || 'chat');
     var mt = Array.prototype.slice.call(document.querySelectorAll('#mcp-tabs [role=tab]'));
     mt.forEach(function (b, i) {
       b.addEventListener('click', function () { showMcp(b.dataset.mcp); });

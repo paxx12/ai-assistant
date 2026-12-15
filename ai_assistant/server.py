@@ -20,6 +20,8 @@ behind the web interface's login (for example nginx auth_request against Moonrak
   GET  /api/chats                  the stored chats (at most MAX_CHATS): id, title, updated, busy, queued
   POST /api/chat/delete, /api/reset  {id}|{session} -> delete a chat that is idle (409 while it answers or has queued messages)
   POST /api/chat/clear              {id}|{session} -> clear an idle chat but keep its slot
+  GET  /api/user-files             {prompt, notes}: the owner's instructions and notes ({text, max})
+  POST /api/user-files             {prompt?, notes?} -> save them (the model's tools cannot)
   POST /api/wipe                   delete chats, images, notes and the provider (Ask AI stays on)
   POST /api/chat/rename             {id, title} -> name a chat ("" for its first message)
   POST /api/chat/compact            {id}|{session} -> replace an idle chat's model history with a summary
@@ -594,6 +596,40 @@ class Assistant:
             knowledge.ensure_user_files(self.cfg)
         self._publish_queue()
         self.bus.publish({"type": "wiped"})
+
+    # ---- the owner's files: edited in the panel's settings -------------------------
+    # The model's tools never write them (remember only appends to notes.md); the
+    # person logged in to the web interface may.
+    USER_FILES = {"prompt": ("user_prompt_file", prompt.USER_PROMPT_MAX), "notes": ("notes_file", knowledge.NOTES_CAP)}
+
+    def user_files(self):
+        knowledge.ensure_user_files(self.cfg)
+        out = {}
+        for name, (attr, limit) in self.USER_FILES.items():
+            try:
+                text = open(getattr(self.cfg, attr), encoding="utf-8").read()
+            except OSError:
+                text = ""
+            out[name] = {"text": text, "max": limit}
+        return out
+
+    def save_user_files(self, body):
+        """Raises ValueError with a message safe to show."""
+        for name, (attr, limit) in self.USER_FILES.items():
+            if name not in body:
+                continue
+            text = body[name]
+            if not isinstance(text, str):
+                raise ValueError(f"{name} must be text")
+            if len(knowledge.strip_comments(text)) > limit:
+                raise ValueError(f"{'Instructions' if name == 'prompt' else 'Notes'} are longer than {limit} "
+                                 "characters; only that much is sent.")
+            path = getattr(self.cfg, attr)
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path + ".tmp", "w", encoding="utf-8") as f:
+                f.write(text if text.endswith("\n") or not text else text + "\n")
+            os.replace(path + ".tmp", path)
+        return self.user_files()
 
     def save_image(self, mime, data):
         """A tool's image (a camera snapshot) as a file the panel shows; the newest
@@ -1178,6 +1214,8 @@ def make_handler(app):
 
         def do_GET(self):
             url = urlparse(self.path)
+            if url.path == "/api/user-files":
+                return self._json(200, app.user_files())
             if url.path == "/api/chats":
                 return self._json(200, {"max": MAX_CHATS, "chats": app.list_chats()})
             if url.path == "/api/printer.mcpb":
@@ -1291,6 +1329,11 @@ def make_handler(app):
             if url.path == "/api/confirm":
                 ok = app.answer(str(body.get("id", "")), bool(body.get("approve")))
                 return self._json(200 if ok else 404, {"ok": ok})
+            if url.path == "/api/user-files":
+                try:
+                    return self._json(200, app.save_user_files(body))
+                except ValueError as e:
+                    return self._json(400, {"error": str(e)})
             if url.path == "/api/wipe":
                 app.wipe()
                 return self._json(200, {"ok": True})
