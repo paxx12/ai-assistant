@@ -262,13 +262,19 @@
   function clientTabs(panels, ctx) {
     var url = location.origin + '/assistant/api/mcp';
     var token = tokenState(ctx), prompt = promptState(ctx);
-    var addr = '<p class="muted">MCP address: <code>' + ctx.esc(url) + '</code></p>';
-    var foot = '<p class="muted foot">' + CHROME + '</p>';
+    // the same for every client: the address above the tabs; the token, the prompt and
+    // the note on Claude in Chrome below them
+    panels.top.innerHTML = '<p class="muted">MCP address: <code>' + ctx.esc(url) + '</code></p>';
+    panels.shared.appendChild(tokenBox(token, ctx, 'Only needed when &ldquo;Require Login&rdquo; is on in Moonraker. ' +
+      'Claude Desktop asks for it in the install dialog; Show puts it into the Claude Code command, and Codex and ' +
+      'opencode read it from the environment variable <code>PRINTER_MCP_TOKEN</code>.'));
+    panels.shared.appendChild(promptBox(prompt, 'The same for every client: the printer rules, your instructions and the ' +
+      'index of documents. The tab above says where it goes.'));
+    panels.shared.appendChild(el('p', 'muted foot', CHROME));
 
     // Claude Desktop
     var d = panels.desktop;
     d.appendChild(el('p', null, 'Runs on your computer, so it can reach the printer on your network. Claude Desktop’s custom connectors are called from Anthropic’s cloud and cannot.'));
-    d.appendChild(el('div', null, addr));
     var dn = el('p', 'muted'); dn.setAttribute('role', 'status');
     var dl = el('div', 'row');
     var dbtn = el('button', 'primary', 'Download extension'); dbtn.type = 'button';
@@ -280,27 +286,21 @@
     });
     dl.appendChild(dbtn); d.appendChild(dl); d.appendChild(dn);
     d.appendChild(el('p', 'muted', 'Open the file (or Settings &gt; Extensions), check the printer URL, and paste the access token below if Require Login is on. Needs Node.js 18 or newer, which Claude Desktop includes.'));
-    d.appendChild(tokenBox(token, ctx, 'Only needed for the install dialog when &ldquo;Require Login&rdquo; is on in Moonraker.'));
-    d.appendChild(promptBox(prompt, 'Claude Desktop offers it as the &ldquo;Printer assistant&rdquo; prompt in the attachment menu. Or paste it into a Claude project’s instructions.'));
-    d.appendChild(el('div', null, foot));
+    d.appendChild(el('p', 'muted', '<strong>Prompt:</strong> Claude Desktop offers it as &ldquo;Printer assistant&rdquo; in the attachment menu. Or paste it into a Claude project’s instructions.'));
 
     // Claude Code
     var c = panels.code;
-    c.appendChild(el('div', null, addr));
     var cn = el('p', 'muted'); cn.setAttribute('role', 'status');
     var cr = el('div', 'row');
     cr.appendChild(copyButton('Copy command', function () {
       return 'claude mcp add --transport http printer ' + url + ' --header "X-Api-Key: ' + (token.value || '<key>') + '"';
     }, cn));
     c.appendChild(cr); c.appendChild(cn);
-    c.appendChild(el('p', 'muted', 'Leave the header out when no login is needed. Claude Code reads the server’s instructions by itself and lists the prompt as the slash command <code>/mcp__printer__printer_assistant</code>.'));
-    c.appendChild(tokenBox(token, ctx, 'Only needed when &ldquo;Require Login&rdquo; is on in Moonraker; Show puts it into the copied command.'));
-    c.appendChild(promptBox(prompt, 'The same text, if you want to paste it.'));
-    c.appendChild(el('div', null, foot));
+    c.appendChild(el('p', 'muted', 'Leave the header out when no login is needed.'));
+    c.appendChild(el('p', 'muted', '<strong>Prompt:</strong> Claude Code reads it from the server by itself, and lists it as the slash command <code>/mcp__printer__printer_assistant</code>.'));
 
     // Codex
     var x = panels.codex;
-    x.appendChild(el('div', null, addr));
     var xn = el('p', 'muted'); xn.setAttribute('role', 'status');
     var xr = el('div', 'row');
     xr.appendChild(copyButton('Copy config', '[mcp_servers.printer]\nurl = "' + url + '"\nenv_http_headers = { "X-Api-Key" = "PRINTER_MCP_TOKEN" }\n', xn,
@@ -314,13 +314,10 @@
     x.appendChild(el('p', 'muted', 'The Codex app, CLI and IDE extension share <code>~/.codex/config.toml</code>. In the app you can use Settings &gt; MCP servers &gt; Add server instead:'));
     x.appendChild(el('ul', 'facts', '<li>Name: <code>printer</code></li><li>Type: Streamable HTTP</li><li>URL: <code>' + ctx.esc(url) + '</code></li><li>Header: <code>X-Api-Key</code> with the token</li>'));
     x.appendChild(el('p', 'muted', 'Plain http to a printer on your network is not tested with Codex.'));
-    x.appendChild(tokenBox(token, ctx, 'Only needed when &ldquo;Require Login&rdquo; is on in Moonraker. Set it as <code>PRINTER_MCP_TOKEN</code>.'));
-    x.appendChild(promptBox(prompt, 'Codex has no per-server instructions: paste this as the first message, or into a project’s <code>AGENTS.md</code>.'));
-    x.appendChild(el('div', null, foot));
+    x.appendChild(el('p', 'muted', '<strong>Prompt:</strong> Codex has no per-server instructions: paste it as the first message, or into a project’s <code>AGENTS.md</code>.'));
 
     // opencode (opencode.ai/docs/mcp-servers, /docs/config, /docs/rules)
     var o = panels.opencode;
-    o.appendChild(el('div', null, addr));
     var on = el('p', 'muted'); on.setAttribute('role', 'status');
     var json = function (tokenText) {
       return '{\n  "$schema": "https://opencode.ai/config.json",\n  "mcp": {\n    "servers": {\n      "printer": {\n        "type": "remote",\n' +
@@ -334,16 +331,13 @@
     token.onChange.push(function (v) { ohv.hidden = !v; });
     orow.appendChild(ohv); o.appendChild(orow); o.appendChild(on);
     o.appendChild(el('p', 'muted', 'Save it as <code>~/.config/opencode/opencode.json</code> (every project) or <code>opencode.json</code> in a project. The token comes from the environment variable <code>PRINTER_MCP_TOKEN</code> (<code>{env:NAME}</code> substitution); <code>oauth: false</code> is needed because the access is a header. These are the layouts of the current docs, with the server under <code>mcp.servers</code>; older versions of opencode put it directly under <code>mcp</code>.'));
-    o.appendChild(tokenBox(token, ctx, 'Only needed when &ldquo;Require Login&rdquo; is on in Moonraker. Set it as <code>PRINTER_MCP_TOKEN</code>; Show allows the copy with the token written into the file.'));
-    o.appendChild(el('h3', null, 'Prompt'));
-    o.appendChild(el('p', 'muted', 'opencode adds the instructions an MCP server sends to its system prompt, so the printer rules and the index of documents arrive by themselves once the server is connected. To load the prompt from the printer as well, its <code>instructions</code> setting accepts an https or http URL; opencode fetches it when its config loads (five seconds), which sends a request to the printer, and skips it if it cannot be fetched.'));
+    o.appendChild(el('p', 'muted', '<strong>Prompt:</strong> opencode adds the instructions an MCP server sends to its system prompt, so the printer rules and the index of documents arrive by themselves once the server is connected. To load the prompt from the printer as well, its <code>instructions</code> setting accepts an https or http URL; opencode fetches it when its config loads (five seconds), which sends a request to the printer, and skips it if it cannot be fetched.'));
     var orow2 = el('div', 'row');
     orow2.appendChild(copyButton('Copy instructions line', '"instructions": ["' + url.replace('/api/mcp', '/api/mcp-prompt.md') + '"]', on));
     o.appendChild(orow2);
-    o.appendChild(promptBox(prompt, 'Or paste it into <code>~/.config/opencode/AGENTS.md</code>, or the <code>AGENTS.md</code> of a project.', 'Prompt for AGENTS.md'));
+    o.appendChild(el('p', 'muted', 'Or paste it into <code>~/.config/opencode/AGENTS.md</code>, or the <code>AGENTS.md</code> of a project.'));
     o.appendChild(el('p', 'muted note', '<strong>Not settled by opencode’s docs:</strong> whether a plain <code>http://</code> address works for a remote server, and whether the <code>X-Api-Key</code> header is accepted by this printer’s login (they show header keys and <code>Authorization</code> bearer values). The instructions URL is fetched without headers as far as the docs say, so with &ldquo;Require Login&rdquo; it is probably skipped. None of this is tested here.'));
     o.appendChild(el('p', 'muted', 'opencode’s own models (the free-tier chat models of the OpenCode Console require opencode, see opencode.ai/docs/zen) work only from opencode, so this is a way to use them with the printer.'));
-    o.appendChild(el('div', null, foot));
 
     return { show: prompt.load };
   }

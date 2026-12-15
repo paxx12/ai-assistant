@@ -1227,8 +1227,27 @@
     return !(s.llm && s.llm.source === 'panel' && !s.llm.configured);
   }
 
-  function decideView(s) {
-    return settingsOpen || !usable(s) ? 'settings' : 'chat';
+  // The settings open only when asked for; without a model API the chat says so instead.
+  function decideView() {
+    return settingsOpen ? 'settings' : 'chat';
+  }
+
+  function openSettings() {
+    settingsOpen = true;
+    applyView(status);
+  }
+
+  // In the chat: a card that says the chat needs a model provider, with the way to it.
+  function renderNeed(s) {
+    var box = $('need-provider');
+    var need = !!s && !usable(s) && view === 'chat';
+    box.hidden = !need;
+    if (!need) return;
+    box.innerHTML = '<strong>Connect a model provider to chat.</strong>' +
+      '<p class="muted">OpenRouter has free models; you sign in once and the printer keeps the key. ' +
+      'Google Gemini, Groq or your own OpenAI-compatible server work too.</p>' +
+      '<div class="row"><button type="button" class="primary">Connect a provider</button></div>';
+    box.querySelector('button').addEventListener('click', openSettings);
   }
 
   // The model API is connected in this panel unless the host gives one.
@@ -1266,7 +1285,7 @@
     } else if (showConnect && view !== 'settings') setup.load();
     if (!clients) {
       clients = window.AskSetup.clientTabs({ desktop: $('panel-desktop'), code: $('panel-code'), codex: $('panel-codex'),
-        opencode: $('panel-opencode') }, { api: api, download: download, esc: esc });
+        opencode: $('panel-opencode'), top: $('mcp-top'), shared: $('mcp-shared') }, { api: api, download: download, esc: esc });
       var saved = null;
       try { saved = localStorage.getItem('ask-ai-mcp'); } catch (e) { /* private mode */ }
       showMcp(['desktop', 'code', 'codex', 'opencode'].indexOf(saved) >= 0 ? saved : 'desktop');
@@ -1289,6 +1308,7 @@
     var v = decideView(s);
     if (v === 'settings') renderSettings(s);
     setView(v);
+    renderNeed(s);
   }
 
   // Something in the chat waits for the user while the settings are open.

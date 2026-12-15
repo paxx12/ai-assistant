@@ -57,6 +57,7 @@ SPDX-FileCopyrightText: Copyright (c) 2026 @paxx12
 <div id="picker" class="overlay picker" role="dialog" aria-modal="true" aria-label="Choose the model" hidden></div>
 <div id="page" class="page" hidden></div>
 <main id="log" aria-live="polite"></main>
+<div id="need-provider" class="need" role="status" hidden></div>
 <div id="settingsbar" class="settingsbar" hidden>
   <span class="t">&#9881; Settings</span>
   <button id="settings-close" type="button" title="Close the settings and return to the chat">Back to chat<span class="flag" hidden title="The chat waits for you"></span></button>
@@ -68,7 +69,8 @@ SPDX-FileCopyrightText: Copyright (c) 2026 @paxx12
   <div id="connect"></div>
   <h3>Use from your computer (MCP)</h3>
   <p class="muted">Connect an agent on your computer to the printer&rsquo;s MCP server. The same limits apply, and Confirm buttons appear in this panel, so keep it open.</p>
-  <div id="mcp-tabs" class="subtabs" role="tablist" aria-label="MCP clients">
+  <div id="mcp-top"></div>
+  <div id="mcp-tabs" class="tabbar" role="tablist" aria-label="MCP clients">
     <button type="button" role="tab" data-mcp="desktop" aria-controls="panel-desktop">Claude Desktop</button>
     <button type="button" role="tab" data-mcp="code" aria-controls="panel-code">Claude Code</button>
     <button type="button" role="tab" data-mcp="codex" aria-controls="panel-codex">Codex</button>
@@ -78,6 +80,7 @@ SPDX-FileCopyrightText: Copyright (c) 2026 @paxx12
   <section id="panel-code" class="mcp" role="tabpanel" hidden></section>
   <section id="panel-codex" class="mcp" role="tabpanel" hidden></section>
   <section id="panel-opencode" class="mcp" role="tabpanel" hidden></section>
+  <div id="mcp-shared" class="mcp-shared"></div>
   <h3>Delete all data</h3>
   <p class="muted">Deletes the chats, camera images, the remembered notes and the provider sign-in and keys on the printer, and the chat this browser remembers. Ask AI stays on. Your instructions (<code>prompt.md</code>) and a model API the printer sets are kept.</p>
   <div class="row"><button id="wipe" type="button" class="danger">Delete all Ask AI data</button></div>
