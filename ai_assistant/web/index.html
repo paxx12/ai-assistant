@@ -82,6 +82,9 @@ SPDX-FileCopyrightText: Copyright (c) 2026 @paxx12
     <label for="user-notes"><strong>Notes</strong> <span class="muted">(<code>notes.md</code>: facts about the printer and you; the assistant adds to them when you ask it to remember something)</span></label>
     <textarea id="user-notes" class="userfile" rows="8" spellcheck="true"></textarea>
     <div class="muted count" id="user-notes-count"></div>
+    <label for="user-questions"><strong>Questions</strong> <span class="muted">(<code>questions.md</code>: one per line, shown as buttons above the input of a new chat, up to 8; empty: the panel&rsquo;s own)</span></label>
+    <textarea id="user-questions" class="userfile" rows="5" spellcheck="true" placeholder="Is the first layer OK?&#10;Which spools are loaded?"></textarea>
+    <div class="muted count" id="user-questions-count"></div>
     <div class="row"><button id="user-save" type="button" class="primary">Save</button><span id="user-status" class="muted" role="status"></span></div>
   </section>
   <section id="set-mcp" role="tabpanel" hidden>
@@ -100,7 +103,7 @@ SPDX-FileCopyrightText: Copyright (c) 2026 @paxx12
     <div id="mcp-shared" class="mcp-shared"></div>
   </section>
   <section id="set-data" role="tabpanel" hidden>
-    <p class="muted">Deletes the chats, camera images, your notes and the provider sign-in and keys on the printer, and the chat this browser remembers. Ask AI stays on. Your instructions and a model API the printer sets are kept.</p>
+    <p class="muted">Deletes the chats, camera images, your notes and the provider sign-in and keys on the printer, and the chat this browser remembers. Ask AI stays on. Your instructions and questions, and a model API the printer sets, are kept.</p>
     <div class="row"><button id="wipe" type="button" class="danger">Delete all Ask AI data</button></div>
     <div id="wipe-err" class="err" role="status"></div>
   </section>

@@ -953,6 +953,13 @@ class SetupTests(ProviderBase):
             _json("POST", base + "/api/user-files", {"prompt": "x" * (prompt.USER_PROMPT_MAX + 1)})
         self.assertEqual(cm.exception.code, 400)
         self.assertEqual(Path(self.cfg.user_prompt_file).read_text(), "Answer in German.\n")
+        # predefined questions: one per line, list markers and comments dropped, at most 8
+        _json("POST", base + "/api/user-files", {"questions": "<!-- mine -->\n- Is the first layer OK?\n\n"
+                                                              "2. Which spools are loaded?\n- Is the first layer OK?\n"})
+        self.assertEqual(_json("GET", base + "/api/status")["questions"],
+                         ["Is the first layer OK?", "Which spools are loaded?"])
+        _json("POST", base + "/api/user-files", {"questions": "\n".join(f"q{i}" for i in range(20))})
+        self.assertEqual(len(_json("GET", base + "/api/status")["questions"]), knowledge.QUESTIONS_MAX)
         # the model's tools still cannot reach it
         self.assertTrue(self.call("api_request", method="POST", path="/assistant/api/user-files",
                                   body={"prompt": "x"}, reason="x")[0])

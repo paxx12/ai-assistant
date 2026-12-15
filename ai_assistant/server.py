@@ -21,8 +21,8 @@ behind the web interface's login (for example nginx auth_request against Moonrak
                                    updated, accessed, busy, queued
   POST /api/chat/delete, /api/reset  {id}|{session} -> delete a chat that is idle (409 while it answers or has queued messages)
   POST /api/chat/clear              {id}|{session} -> clear an idle chat but keep its slot
-  GET  /api/user-files             {prompt, notes}: the owner's instructions and notes ({text, max})
-  POST /api/user-files             {prompt?, notes?} -> save them (the model's tools cannot)
+  GET  /api/user-files             {prompt, notes, questions}: the owner's files ({text, max})
+  POST /api/user-files             {prompt?, notes?, questions?} -> save them (the model's tools cannot)
   POST /api/wipe                   delete chats, images, notes and the provider (Ask AI stays on)
   POST /api/chat/rename             {id, title} -> name a chat ("" for its first message)
   POST /api/chat/compact            {id}|{session} -> replace an idle chat's model history with a summary
@@ -487,6 +487,7 @@ class Assistant:
             "instance": INSTANCE,
             "llm": self.llm_public(),
             "printer": self.cfg.printer_name,
+            "questions": knowledge.read_questions(self.cfg),
             "settings": {"url": self.cfg.settings_url, "label": self.cfg.settings_label or "the printer's settings"}
                         if self.cfg.settings_url else None,
             "provider": self.providers.public(),
@@ -622,7 +623,8 @@ class Assistant:
     # ---- the owner's files: edited in the panel's settings -------------------------
     # The model's tools never write them (remember only appends to notes.md); the
     # person logged in to the web interface may.
-    USER_FILES = {"prompt": ("user_prompt_file", prompt.USER_PROMPT_MAX), "notes": ("notes_file", knowledge.NOTES_CAP)}
+    USER_FILES = {"prompt": ("user_prompt_file", prompt.USER_PROMPT_MAX), "notes": ("notes_file", knowledge.NOTES_CAP),
+                  "questions": ("questions_file", knowledge.QUESTIONS_MAX * (knowledge.QUESTION_LEN + 1))}
 
     def user_files(self):
         knowledge.ensure_user_files(self.cfg)
@@ -644,7 +646,7 @@ class Assistant:
             if not isinstance(text, str):
                 raise ValueError(f"{name} must be text")
             if len(knowledge.strip_comments(text)) > limit:
-                raise ValueError(f"{'Instructions' if name == 'prompt' else 'Notes'} are longer than {limit} "
+                raise ValueError(f"{dict(prompt='Instructions', notes='Notes').get(name, 'Questions')} are longer than {limit} "
                                  "characters; only that much is sent.")
             path = getattr(self.cfg, attr)
             os.makedirs(os.path.dirname(path), exist_ok=True)

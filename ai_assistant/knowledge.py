@@ -246,6 +246,25 @@ def search(cfg, query):
 
 # ---- user notes ---------------------------------------------------------------
 
+QUESTIONS_MAX = 8  # buttons above the input
+QUESTION_LEN = 200
+
+
+def read_questions(cfg):
+    """The owner's predefined questions (questions.md): one per line, a list marker
+    ("- ", "* ", "1. ") is dropped. Empty: the panel shows its own."""
+    try:
+        text = strip_comments(open(cfg.questions_file, encoding="utf-8").read())
+    except OSError:
+        return []
+    out = []
+    for line in text.splitlines():
+        q = re.sub(r"^\s*(?:[-*+]|\d+[.)])\s+", "", line).strip()
+        if q and q not in out:
+            out.append(q[:QUESTION_LEN])
+    return out[:QUESTIONS_MAX]
+
+
 def ensure_user_files(cfg):
     """Create the config directory and the notes file (best effort)."""
     for path, name in ((cfg.notes_file, "notes.md"), (cfg.user_prompt_file, "prompt.md")):

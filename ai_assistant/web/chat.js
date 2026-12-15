@@ -1179,10 +1179,12 @@
     if (!show || busy || log.children.length) return;
     var ctx = pageContext() || {};
     var printing = status.print && /printing|paused/.test(status.print.state || '');
-    var list = [];
-    if (ctx.app && ctx.app !== 'fluidd' && ctx.app !== 'mainsail') list.push('What is this page for?');
-    if (printing) list.push('How is my print going?', 'Check the print on the camera');
-    else list.push('What can you help me with?', 'Is the printer ready to print?');
+    var list = (status.questions || []).slice();  // the owner's, from Settings > Instructions
+    if (!list.length) {
+      if (ctx.app && ctx.app !== 'fluidd' && ctx.app !== 'mainsail') list.push('What is this page for?');
+      if (printing) list.push('How is my print going?', 'Check the print on the camera');
+      else list.push('What can you help me with?', 'Is the printer ready to print?');
+    }
     list.forEach(function (q) {
       var b = document.createElement('button');
       b.type = 'button';
@@ -1266,22 +1268,26 @@
       userFiles = f;
       $('user-prompt').value = f.prompt.text;
       $('user-notes').value = f.notes.text;
+      $('user-questions').value = f.questions.text;
       countLine('user-prompt', f.prompt.max);
       countLine('user-notes', f.notes.max);
+      countLine('user-questions', f.questions.max);
     }).catch(function (e) { $('user-status').textContent = e.message; });
   }
-  ['user-prompt', 'user-notes'].forEach(function (id) {
+  ['user-prompt', 'user-notes', 'user-questions'].forEach(function (id) {
     $(id).addEventListener('input', function () {
       $('user-save').dataset.dirty = '1';
       $('user-status').textContent = 'Not saved';
-      if (userFiles) countLine(id, userFiles[id === 'user-prompt' ? 'prompt' : 'notes'].max);
+      if (userFiles) countLine(id, userFiles[id.slice(5)].max);
     });
   });
   $('user-save').addEventListener('click', function () {
     $('user-save').disabled = true;
-    api('POST', '/user-files', { prompt: $('user-prompt').value, notes: $('user-notes').value }).then(function () {
+    api('POST', '/user-files', { prompt: $('user-prompt').value, notes: $('user-notes').value,
+                                 questions: $('user-questions').value }).then(function () {
       $('user-save').dataset.dirty = '';
       $('user-status').textContent = 'Saved. The next message uses them.';
+      refreshStatus().then(function () { showSuggestions(true); });  // the question buttons
     }).catch(function (e) { $('user-status').textContent = e.message; })
       .then(function () { $('user-save').disabled = false; });
   });

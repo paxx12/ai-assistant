@@ -70,6 +70,10 @@ class Config:
         return os.path.join(self.user_dir, "notes.md")
 
     @property
+    def questions_file(self):
+        return os.path.join(self.user_dir, "questions.md")
+
+    @property
     def user_prompt_file(self):
         return os.path.join(self.user_dir, "prompt.md")
 
