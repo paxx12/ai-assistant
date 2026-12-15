@@ -1,0 +1,16 @@
+# Printer AI Assistant
+
+> Knowledge for the assistant built into this Klipper printer's web interface.
+> Read the documents that match the question with read_doc(path); do not guess
+> G-code, API paths or settings. printer.md and print.md are generated live.
+
+## Printer
+- [Printer profile](api/doc/printer.md): tools, heater limits, loaded Klipper features and macros (live)
+- [Current print](api/doc/print.md): the same data as get_printer_status (live)
+
+## How to
+- [Tuning during a print](llms/howto/tuning.md): speed, flow, pressure advance, z-offset, fan, nozzle and bed temperature
+- [Diagnosing print defects](llms/howto/defects.md): symptom -> likely cause -> what to change now and next time
+
+## Reference
+- [HTTP API](llms/reference/http-api.md): Moonraker URLs for api_request

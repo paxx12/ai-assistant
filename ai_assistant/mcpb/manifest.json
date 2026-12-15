@@ -1,0 +1,44 @@
+{
+  "manifest_version": "0.3",
+  "name": "klipper-printer",
+  "display_name": "Klipper printer (Ask AI)",
+  "version": "0.1.0",
+  "description": "Use your 3D printer's tools from Claude Desktop, with the same limits and confirmations as the Ask AI panel.",
+  "long_description": "Connects Claude Desktop to the MCP server of the printer's Ask AI assistant. Keep the Ask AI panel open on the printer's web page: confirmations appear there. Start a chat with the \"Printer assistant\" prompt from the attachment menu, or paste the prompt from the panel into a project's instructions.",
+  "author": { "name": "ai-assistant" },
+  "homepage": "https://github.com/paxx12/ai-assistant",
+  "license": "GPL-3.0-or-later",
+  "server": {
+    "type": "node",
+    "entry_point": "server/index.js",
+    "mcp_config": {
+      "command": "node",
+      "args": ["${__dirname}/server/index.js"],
+      "env": {
+        "PRINTER_URL": "${user_config.printer_url}",
+        "PRINTER_TOKEN": "${user_config.access_token}"
+      }
+    }
+  },
+  "prompts_generated": true,
+  "compatibility": {
+    "platforms": ["darwin", "win32", "linux"],
+    "runtimes": { "node": ">=18.0.0" }
+  },
+  "user_config": {
+    "printer_url": {
+      "type": "string",
+      "title": "Printer URL",
+      "description": "The MCP address of the printer, from the Ask AI panel.",
+      "default": "http://printer.local/assistant/api/mcp",
+      "required": true
+    },
+    "access_token": {
+      "type": "string",
+      "title": "Access token",
+      "description": "Moonraker API key, only needed when Require Login is on. Show it in the Ask AI panel and paste it here.",
+      "sensitive": true,
+      "required": false
+    }
+  }
+}

@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<!--
+SPDX-License-Identifier: GPL-3.0-or-later
+SPDX-FileCopyrightText: Copyright (c) 2026 @paxx12
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ask AI</title>
+<link rel="stylesheet" href="chat.css">
+</head>
+<body>
+<nav id="side" class="side" aria-label="Chats" hidden>
+  <div class="brand">&#10022; Ask AI</div>
+  <button id="side-new" type="button" class="side-new">+ New chat</button>
+  <div class="side-h">Chats</div>
+  <div id="side-chats" class="side-chats"></div>
+  <div id="side-limit" class="muted side-limit"></div>
+  <div id="side-model" class="side-model" aria-label="Model"><div class="side-h">Model</div></div>
+  <div class="side-foot">
+    <button id="side-full" type="button" aria-pressed="false" title="Spread the chat over the whole window">&#8596; Full width</button>
+    <button id="side-settings" type="button" title="Who answers, the model, and MCP for your computer">&#9881; Settings</button>
+    <a href="/">Printer</a>
+    <a id="side-host" href="/" hidden></a>
+  </div>
+  <div id="side-sizer" class="side-sizer" role="separator" aria-orientation="vertical" aria-label="Resize the sidebar" tabindex="0"></div>
+</nav>
+<header>
+  <div class="title">
+    <strong>&#10022; Ask AI</strong>
+    <span id="runner" class="muted"></span>
+  </div>
+  <div class="actions">
+    <button id="gear" type="button" title="Settings: who answers, the model, and MCP for your computer" aria-label="Settings" aria-pressed="false" hidden>&#9881;</button>
+    <button id="new" type="button" title="Start a new conversation">New chat</button>
+    <button id="pin" type="button" title="Pin: the page makes room for the panel" aria-label="Pin panel" aria-pressed="false" hidden><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4h6l-1 6 3 3v2H7v-2l3-3z"/><path d="M12 15v6"/></svg></button>
+    <a id="full" class="btn" href="/assistant/" target="_top" title="Open on its own page, with the chats in a sidebar" aria-label="Open on its own page" hidden><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6"/><path d="M20 4l-7 7"/><path d="M10 20H4v-6"/><path d="M4 20l7-7"/></svg></a>
+    <button id="close" type="button" title="Close (Esc)" aria-label="Close">&#x2715;</button>
+  </div>
+</header>
+<div id="alerts" class="alerts" aria-live="polite"></div>
+<div id="setup" class="setup" hidden></div>
+<div id="panel-chat" class="panel">
+<div id="chatbar" class="chatbar" hidden>
+  <div class="drop chatsel">
+    <button id="chatpick" type="button" class="chatpick" aria-haspopup="menu" aria-expanded="false" aria-controls="chat-menu" title="Switch chat"></button>
+    <div id="chat-menu" class="menu" role="menu" aria-label="Chats" hidden></div>
+  </div>
+  <button id="model" type="button" class="model" title="Choose the model" aria-haspopup="dialog"></button>
+  <span id="ctx" class="ctx" hidden><span class="bar"><i></i></span><span class="n"></span></span>
+  <div class="drop chatmore">
+    <button id="chatmore" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="chatmore-menu" aria-label="Chat actions" title="Chat actions">&#8943;</button>
+    <div id="chatmore-menu" class="menu" role="menu" aria-label="Chat actions" hidden></div>
+  </div>
+</div>
+<div id="picker" class="overlay picker" role="dialog" aria-modal="true" aria-label="Choose the model" hidden></div>
+<div id="page" class="page" hidden></div>
+<main id="log" aria-live="polite"></main>
+<div id="settingsbar" class="settingsbar" hidden>
+  <span class="t">&#9881; Settings</span>
+  <button id="settings-close" type="button" title="Close the settings and return to the chat">Back to chat<span class="flag" hidden title="The chat waits for you"></span></button>
+</div>
+<section id="settings" class="view" hidden>
+  <h3 class="first">Model</h3>
+  <p class="muted">This browser runs the chat; the printer calls the model API and runs the tools.</p>
+  <div id="engine-note" class="enote" hidden></div>
+  <div id="connect"></div>
+  <h3>Use from your computer (MCP)</h3>
+  <p class="muted">Connect an agent on your computer to the printer&rsquo;s MCP server. The same limits apply, and Confirm buttons appear in this panel, so keep it open.</p>
+  <div id="mcp-tabs" class="subtabs" role="tablist" aria-label="MCP clients">
+    <button type="button" role="tab" data-mcp="desktop" aria-controls="panel-desktop">Claude Desktop</button>
+    <button type="button" role="tab" data-mcp="code" aria-controls="panel-code">Claude Code</button>
+    <button type="button" role="tab" data-mcp="codex" aria-controls="panel-codex">Codex</button>
+    <button type="button" role="tab" data-mcp="opencode" aria-controls="panel-opencode">opencode</button>
+  </div>
+  <section id="panel-desktop" class="mcp" role="tabpanel" hidden></section>
+  <section id="panel-code" class="mcp" role="tabpanel" hidden></section>
+  <section id="panel-codex" class="mcp" role="tabpanel" hidden></section>
+  <section id="panel-opencode" class="mcp" role="tabpanel" hidden></section>
+  <h3>Delete all data</h3>
+  <p class="muted">Deletes the chats, camera images, the remembered notes and the provider sign-in and keys on the printer, and the chat this browser remembers. Ask AI stays on. Your instructions (<code>prompt.md</code>) and a model API the printer sets are kept.</p>
+  <div class="row"><button id="wipe" type="button" class="danger">Delete all Ask AI data</button></div>
+  <div id="wipe-err" class="err" role="status"></div>
+</section>
+<div id="replace" class="overlay" hidden></div>
+<div id="lightbox" class="lightbox" role="dialog" aria-modal="true" aria-label="Image" hidden></div>
+<form id="form">
+  <div id="queue" class="queue" hidden></div>
+  <div id="suggest" class="suggest"></div>
+  <div id="state" class="muted state" aria-live="polite"></div>
+  <textarea id="input" rows="2" placeholder="Ask about this page or the current print…" maxlength="8000"></textarea>
+  <div class="row">
+    <button id="stop" type="button" hidden title="Stop the current answer">Stop</button>
+    <button id="now" type="button" hidden title="Stop the current answer and send this instead (Ctrl+Enter)">Send now</button>
+    <button id="send" type="submit">Send</button>
+  </div>
+</form>
+</div>
+<script src="setup.js"></script>
+<script src="chat.js"></script>
+</body>
+</html>
