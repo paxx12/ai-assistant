@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: CC-BY-NC-ND-4.0
 # SPDX-FileCopyrightText: Copyright (c) 2026 @paxx12
 
 """Tool results as the panel shows them: text, images, and the call's input."""

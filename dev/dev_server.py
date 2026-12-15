@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: CC-BY-NC-ND-4.0
 # SPDX-FileCopyrightText: Copyright (c) 2026 @paxx12
 #
 # Try the Ask AI panel without a printer: the real daemon behind a small web server

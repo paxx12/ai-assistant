@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: CC-BY-NC-ND-4.0
 # SPDX-FileCopyrightText: Copyright (c) 2026 @paxx12
 
 """The daemon: chat API + event stream for the Ask AI panel, the MCP endpoint

@@ -7,7 +7,7 @@
   "long_description": "Connects Claude Desktop to the MCP server of the printer's Ask AI assistant. Keep the Ask AI panel open on the printer's web page: confirmations appear there. Start a chat with the \"Printer assistant\" prompt from the attachment menu, or paste the prompt from the panel into a project's instructions.",
   "author": { "name": "ai-assistant" },
   "homepage": "https://github.com/paxx12/ai-assistant",
-  "license": "GPL-3.0-or-later",
+  "license": "CC-BY-NC-ND-4.0",
   "server": {
     "type": "node",
     "entry_point": "server/index.js",

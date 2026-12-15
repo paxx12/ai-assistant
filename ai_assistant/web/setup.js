@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: CC-BY-NC-ND-4.0
 // SPDX-FileCopyrightText: Copyright (c) 2026 @paxx12
 //
 // The setup views of the Ask AI panel: connecting a model provider, and the

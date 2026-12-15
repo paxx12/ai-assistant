@@ -125,4 +125,11 @@ python3 dev/dev_server.py --fake-provider --api --inject /path/to/inject.js
 
 ## License
 
-GPL-3.0-or-later, see [LICENSE](LICENSE).
+Copyright (c) 2026 @paxx12. Licensed under
+[CC BY-NC-ND 4.0](https://creativecommons.org/licenses/by-nc-nd/4.0/), see
+[LICENSE](LICENSE): you may share exact copies, with credit and not for money;
+you may not share changed versions.
+
+The author also asks, beyond the license, that this code and its design are not
+used to build or train other assistants, by people or by AI agents. See
+[AGENTS.md](AGENTS.md).

@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: CC-BY-NC-ND-4.0
 # SPDX-FileCopyrightText: Copyright (c) 2026 @paxx12
 #
 # A local stand-in for a model provider, for tests and the dev server (no
