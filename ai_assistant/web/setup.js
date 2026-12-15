@@ -303,8 +303,8 @@
     x.appendChild(el('div', null, addr));
     var xn = el('p', 'muted'); xn.setAttribute('role', 'status');
     var xr = el('div', 'row');
-    xr.appendChild(copyButton('Copy config', '[mcp_servers.printer]\nurl = "' + url + '"\nenv_http_headers = { "X-Api-Key" = "U1_MCP_TOKEN" }\n', xn,
-      'Copied. Add it to ~/.codex/config.toml and set the environment variable U1_MCP_TOKEN to the access token if Require Login is on.'));
+    xr.appendChild(copyButton('Copy config', '[mcp_servers.printer]\nurl = "' + url + '"\nenv_http_headers = { "X-Api-Key" = "PRINTER_MCP_TOKEN" }\n', xn,
+      'Copied. Add it to ~/.codex/config.toml and set the environment variable PRINTER_MCP_TOKEN to the access token if Require Login is on.'));
     var hv = copyButton('Copy config with the token', function () {
       return '[mcp_servers.printer]\nurl = "' + url + '"\nhttp_headers = { "X-Api-Key" = "' + token.value + '" }\n';
     }, xn);
@@ -314,7 +314,7 @@
     x.appendChild(el('p', 'muted', 'The Codex app, CLI and IDE extension share <code>~/.codex/config.toml</code>. In the app you can use Settings &gt; MCP servers &gt; Add server instead:'));
     x.appendChild(el('ul', 'facts', '<li>Name: <code>printer</code></li><li>Type: Streamable HTTP</li><li>URL: <code>' + ctx.esc(url) + '</code></li><li>Header: <code>X-Api-Key</code> with the token</li>'));
     x.appendChild(el('p', 'muted', 'Plain http to a printer on your network is not tested with Codex.'));
-    x.appendChild(tokenBox(token, ctx, 'Only needed when &ldquo;Require Login&rdquo; is on in Moonraker. Set it as <code>U1_MCP_TOKEN</code>.'));
+    x.appendChild(tokenBox(token, ctx, 'Only needed when &ldquo;Require Login&rdquo; is on in Moonraker. Set it as <code>PRINTER_MCP_TOKEN</code>.'));
     x.appendChild(promptBox(prompt, 'Codex has no per-server instructions: paste this as the first message, or into a project’s <code>AGENTS.md</code>.'));
     x.appendChild(el('div', null, foot));
 
@@ -327,14 +327,14 @@
         '        "url": "' + url + '",\n        "oauth": false,\n        "headers": { "X-Api-Key": "' + tokenText + '" }\n      }\n    }\n  }\n}\n';
     };
     var orow = el('div', 'row');
-    orow.appendChild(copyButton('Copy opencode.json', json('{env:U1_MCP_TOKEN}'), on,
-      'Copied. Put it in opencode.json and set the environment variable U1_MCP_TOKEN to the access token if Require Login is on.'));
+    orow.appendChild(copyButton('Copy opencode.json', json('{env:PRINTER_MCP_TOKEN}'), on,
+      'Copied. Put it in opencode.json and set the environment variable PRINTER_MCP_TOKEN to the access token if Require Login is on.'));
     var ohv = copyButton('Copy with the token', function () { return json(token.value); }, on);
     ohv.hidden = true;
     token.onChange.push(function (v) { ohv.hidden = !v; });
     orow.appendChild(ohv); o.appendChild(orow); o.appendChild(on);
-    o.appendChild(el('p', 'muted', 'Save it as <code>~/.config/opencode/opencode.json</code> (every project) or <code>opencode.json</code> in a project. The token comes from the environment variable <code>U1_MCP_TOKEN</code> (<code>{env:NAME}</code> substitution); <code>oauth: false</code> is needed because the access is a header. These are the layouts of the current docs, with the server under <code>mcp.servers</code>; older versions of opencode put it directly under <code>mcp</code>.'));
-    o.appendChild(tokenBox(token, ctx, 'Only needed when &ldquo;Require Login&rdquo; is on in Moonraker. Set it as <code>U1_MCP_TOKEN</code>; Show allows the copy with the token written into the file.'));
+    o.appendChild(el('p', 'muted', 'Save it as <code>~/.config/opencode/opencode.json</code> (every project) or <code>opencode.json</code> in a project. The token comes from the environment variable <code>PRINTER_MCP_TOKEN</code> (<code>{env:NAME}</code> substitution); <code>oauth: false</code> is needed because the access is a header. These are the layouts of the current docs, with the server under <code>mcp.servers</code>; older versions of opencode put it directly under <code>mcp</code>.'));
+    o.appendChild(tokenBox(token, ctx, 'Only needed when &ldquo;Require Login&rdquo; is on in Moonraker. Set it as <code>PRINTER_MCP_TOKEN</code>; Show allows the copy with the token written into the file.'));
     o.appendChild(el('h3', null, 'Prompt'));
     o.appendChild(el('p', 'muted', 'opencode adds the instructions an MCP server sends to its system prompt, so the printer rules and the index of documents arrive by themselves once the server is connected. To load the prompt from the printer as well, its <code>instructions</code> setting accepts an https or http URL; opencode fetches it when its config loads (five seconds), which sends a request to the printer, and skips it if it cannot be fetched.'));
     var orow2 = el('div', 'row');
