@@ -95,7 +95,9 @@ defines `window.__askAI` in that page. The panel calls:
 
 A plugin adds what one printer or firmware has beyond plain Klipper: its
 tools, its API endpoints, the commands that move the toolhead, a check that a
-camera is on, and the rule for drop-ins with `requires:`. See
+camera is on, the rule for drop-ins with `requires:`, and the filament of each
+tool (`query_objects` and `filament`: the status shows it, its `summary` goes
+into every message, its `hotend_range` bounds the temperature tool). See
 [`ai_assistant/plugins.py`](ai_assistant/plugins.py).
 
 ```python

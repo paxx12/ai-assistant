@@ -132,6 +132,7 @@ class FakeProvider:
             def do_POST(self):
                 body = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
                 outer.requests.append(("POST", self.path, self.headers.get("Authorization"), body))
+                outer.last_headers = dict(self.headers)
                 if self.path.endswith("/chat/completions"):
                     return self._chat(body)
                 if self.path == "/v1/auth/keys":

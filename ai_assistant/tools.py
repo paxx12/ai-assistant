@@ -304,6 +304,8 @@ class Toolbox:
         self.motion = set(MOTION_COMMANDS)
         self.request_checks = []  # fn(method, path, body): raise ToolError to refuse
         self.camera_checks = []  # fn(camera): raise ToolError before a snapshot
+        self.status_objects = {}  # Klipper object -> fields (None: all), queried with the status
+        self.filament_info = None  # fn(status, index) -> the filament of a tool
         self.tools = {t.name: t for t in self._build()}
         from . import plugins
         plugins.load(self, cfg.plugins)
@@ -376,8 +378,7 @@ class Toolbox:
         for h in self._heaters():
             wanted[h] = ["temperature", "target", "power"] + (
                 ["pressure_advance", "smooth_time", "can_extrude"] if EXTRUDER_RE.match(h) else [])
-        if "filament_detect" in names:
-            wanted["filament_detect"] = None
+        wanted.update(self.status_objects)  # what plugins asked for (see plugins.py)
         return self.mr.query({k: v for k, v in wanted.items() if k in names})
 
     def _print_id(self, st):
@@ -420,11 +421,17 @@ class Toolbox:
         return result
 
     def _filament(self, st, extruder):
-        info = (st.get("filament_detect") or {}).get("info") or []
+        """The filament of one tool, as the host's plugin describes it (see plugins.py,
+        `filament`): shown in the status; `summary` goes into the per-message context,
+        `hotend_range` [min, max] bounds the temperature tool. Without one: nothing."""
+        if not self.filament_info:
+            return {}
         idx = 0 if extruder == "extruder" else int(extruder[len("extruder"):] or 0)
-        if idx < len(info) and isinstance(info[idx], dict):
-            return info[idx]
-        return {}
+        try:
+            fil = self.filament_info(st, idx)
+        except Exception:
+            return {}
+        return fil if isinstance(fil, dict) else {}
 
     # ---- tool handlers: read --------------------------------------------------
 
@@ -460,9 +467,7 @@ class Toolbox:
                 entry["pressure_advance"] = hs.get("pressure_advance")
                 fil = self._filament(st, h)
                 if fil:
-                    entry["filament"] = {k: fil.get(k) for k in (
-                        "VENDOR", "MAIN_TYPE", "SUB_TYPE", "RGB_1", "HOTEND_MIN_TEMP", "HOTEND_MAX_TEMP", "BED_TEMP")
-                        if fil.get(k) not in (None, "")}
+                    entry["filament"] = fil
             out["heaters"][h] = entry
         eo = st.get("exclude_object") or {}
         if eo.get("objects"):
@@ -654,7 +659,7 @@ class Toolbox:
         old = st.get(heater, {}).get("target")
         if EXTRUDER_RE.match(heater) and target:
             fil = self._filament(st, heater)
-            fmin, fmax = fil.get("HOTEND_MIN_TEMP"), fil.get("HOTEND_MAX_TEMP")
+            fmin, fmax = (list(fil.get("hotend_range") or []) + [None, None])[:2]
             if fmin and fmax and not (fmin <= target <= fmax):
                 self._confirm(
                     f"Set {heater} to {target:.0f}°C, outside the loaded filament's range {fmin}-{fmax}°C?",
@@ -727,8 +732,8 @@ class Toolbox:
         return "Sent:\n" + text
 
     def api_request(self, method, path, body=None, reason="", delay_ms=0):
-        # data that is resolved in the background (SpoolLink and Spoolman, up to about
-        # 500 ms after SET_SPOOL_ID or a tag scan) is read after a short wait
+        # delay_ms: data that a host resolves in the background (e.g. spool data after a
+        # tag scan) is read after a short wait
         try:
             delay = max(0, min(int(delay_ms or 0), 2000))
         except (TypeError, ValueError):

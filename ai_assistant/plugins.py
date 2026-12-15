@@ -87,6 +87,17 @@ class Context:
         """fn(camera) before a snapshot: raise ToolError, e.g. when that camera is off."""
         self._tb.camera_checks.append(fn)
 
+    def query_objects(self, **objects):
+        """Klipper objects the status reads too: name=[fields] (None: all fields)."""
+        self._tb.status_objects.update(objects)
+
+    def filament(self, fn):
+        """fn(status, index) -> dict: the filament of tool `index`, from the objects
+        asked for with query_objects. get_printer_status shows it; `summary` (short
+        text) goes into every message's context; `hotend_range` [min, max] makes the
+        temperature tool ask before a target outside it."""
+        self._tb.filament_info = fn
+
     def doc_requires(self, fn):
         """fn(requirement) -> bool: whether a drop-in with `requires: <requirement>`
         applies on this printer. Without it, every drop-in applies."""

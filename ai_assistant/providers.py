@@ -41,6 +41,17 @@ PRESETS = {
 
 OPENROUTER_AUTH_URL = "https://openrouter.ai/auth"
 OPENROUTER_KEYS_URL = "https://openrouter.ai/api/v1/auth/keys"
+# How requests name this app. OpenRouter shows `X-Title` and `HTTP-Referer` as the
+# app in its activity log; the User-Agent goes to every provider.
+APP = {"name": "Ask AI", "url": "https://github.com/paxx12/ai-assistant", "agent": "ai-assistant"}
+
+
+def identify(version, printer_name=""):
+    name = " ".join(str(printer_name or "").split())
+    APP["name"] = "Ask AI" + (f": {name}" if name else "")
+    APP["agent"] = f"ai-assistant/{version}" + (f" ({name})" if name else "")
+
+
 KEY_LABEL = "Ask AI"  # + ": <printer name> (<address>)" on the OpenRouter key
 KEY_LABEL_MAX = 80
 PKCE_LIFETIME = 600
@@ -218,7 +229,7 @@ def http_json(method, url, headers=None, body=None, timeout=20, key=None):
         else:
             conn = http.client.HTTPConnection(p.hostname, p.port, timeout=timeout)
         data = json.dumps(body).encode() if body is not None else None
-        hdrs = {"Accept": "application/json", "User-Agent": "ai-assistant"}
+        hdrs = {"Accept": "application/json", "User-Agent": APP["agent"]}
         if data is not None:
             hdrs["Content-Type"] = "application/json"
         hdrs.update(headers or {})
@@ -245,11 +256,12 @@ def stream_chat(conn, body, timeout=120, stop=None):
     if p.scheme not in ("http", "https") or not p.hostname:
         raise ProviderError("The provider URL must start with http:// or https://")
     key = conn.get("key")
-    hdrs = {"Accept": "text/event-stream", "Content-Type": "application/json", "User-Agent": "ai-assistant"}
+    hdrs = {"Accept": "text/event-stream", "Content-Type": "application/json", "User-Agent": APP["agent"]}
     if key:
         hdrs["Authorization"] = "Bearer " + key
     if conn.get("provider") == "openrouter":
-        hdrs["X-Title"] = "Ask AI"
+        hdrs["X-Title"] = APP["name"]
+        hdrs["HTTP-Referer"] = APP["url"]
     try:
         if p.scheme == "https":
             c = http.client.HTTPSConnection(p.hostname, p.port, timeout=timeout, context=ssl.create_default_context())

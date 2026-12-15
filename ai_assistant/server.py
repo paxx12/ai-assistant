@@ -164,6 +164,7 @@ class Assistant:
         self.mr = Moonraker(cfg.moonraker_url, cfg.moonraker_db, socket_path=cfg.moonraker_socket)
         self.journal = Journal(cfg.journal_file)
         self.providers = providers.ProviderStore(cfg.provider_file)
+        providers.identify(__version__, cfg.printer_name)
         self.signin = providers.OpenRouterSignIn(self.providers, self.cfg.printer_name)
         self._last = threading.local()
         self.toolbox = Toolbox(cfg, self.mr, self.journal, self.confirm, self.ask, self.report)
@@ -1207,7 +1208,7 @@ def make_handler(app):
                     return self._json(200, {"models": providers.list_models(app.providers)})
                 if name == "":
                     return self._json(200, app.setup_state())
-                # the address the panel was opened at labels the OpenRouter key, e.g. u1.home
+                # the address the panel was opened at labels the OpenRouter key, e.g. printer.local
                 host = self.headers.get("Host") or ""
                 host = host if host.endswith("]") else host.rsplit(":", 1)[0]
                 result = app.setup_action(name, body or {}, host)

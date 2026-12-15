@@ -37,7 +37,7 @@ class Config:
     llms_d_dir: str = ""
     # the built-in rules: the package's prompt.md unless the host gives its own
     prompt_file: str = str(PACKAGE_DIR / "prompt.md")
-    printer_name: str = "3D printer"  # short, e.g. "Snapmaker U1": "this <name>" in prompts
+    printer_name: str = "3D printer"  # short, e.g. "Voron 2.4": "this <name>" in prompts
     # where the host's own settings for the assistant are (the panel links there)
     settings_url: str = ""
     settings_label: str = ""

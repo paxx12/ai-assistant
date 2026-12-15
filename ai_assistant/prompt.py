@@ -157,7 +157,7 @@ def print_block(toolbox):
                  f"z-offset {st['z_offset']:+.3f}  fan {st['part_fan_pct']}%  active tool {st['active_tool']}")
     for name, h in st["heaters"].items():
         fil = h.get("filament") or {}
-        desc = " ".join(str(fil[k]) for k in ("VENDOR", "MAIN_TYPE", "SUB_TYPE") if fil.get(k))
+        desc = str(fil.get("summary") or "")
         lines.append(f"{name}: {h['temp']}/{h['target']}°C" + (f"  {desc}" if desc else "")
                      + (f"  PA {h['pressure_advance']}" if h.get("pressure_advance") is not None else ""))
     if st.get("assistant_changes_this_print"):

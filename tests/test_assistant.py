@@ -145,7 +145,7 @@ class Base(unittest.TestCase):
         self.cfg = config.Config(moonraker_url=url, web_url=url, cameras={"internal": url + "/webcam/snapshot.jpg"},
                                  state_dir=self.tmp.name + "/state", logs_dir=self.tmp.name, confirm_timeout=2,
                                  llms_dir=str(DOCS), llms_d_dir=self.tmp.name + "/llms.d",
-                                 user_dir=self.tmp.name + "/user")
+                                 user_dir=self.tmp.name + "/user", plugins=[str(HERE / "fixtures/filament_plugin.py")])
         self.answers = []
         self.asked = []
 
@@ -171,7 +171,7 @@ class ToolTests(Base):
         self.assertFalse(err)
         st = json.loads(text)
         self.assertEqual(st["print"]["layer"], 12)
-        self.assertEqual(st["heaters"]["extruder1"]["filament"]["MAIN_TYPE"], "PETG")
+        self.assertEqual(st["heaters"]["extruder1"]["filament"]["type"], "PETG")  # from the host's plugin
         msg = prompt.user_message(self.tb, {"app": "fluidd", "route": "/tune", "headings": ["Tune"],
                                             "url": "http://printer.local/tune", "selection": "Pressure advance"},
                                   "what is this?")
@@ -779,6 +779,17 @@ class SetupTests(ProviderBase):
         self.assertEqual(providers.OpenRouterSignIn.challenge("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"),
                          "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM")
 
+    def test_app_is_named_to_the_model_api(self):
+        from ai_assistant import __version__
+        self.addCleanup(providers.identify, __version__)
+        providers.identify("1.2.3", "Snapmaker  U1")
+        self.assertEqual(providers.APP["name"], "Ask AI: Snapmaker U1")
+        self.assertEqual(providers.APP["agent"], "ai-assistant/1.2.3 (Snapmaker U1)")
+        conn = {"provider": "openrouter", "base_url": self.fake.url, "key": "k", "model": "m"}
+        list(providers.stream_chat(conn, {"model": "m", "messages": [{"role": "user", "content": "hi"}]}))
+        h = self.fake.last_headers
+        self.assertEqual((h["X-Title"], h["HTTP-Referer"]), ("Ask AI: Snapmaker U1", providers.APP["url"]))
+
     def test_signin_flow_single_use_and_expiry(self):
         now = [1000.0]
         si = providers.OpenRouterSignIn(self.store, clock=lambda: now[0])
@@ -1251,6 +1262,9 @@ class ChatTests(ProviderBase):
         r = _json("POST", base + "/api/chat", {"session": "web-session-1", "message": "how is it going"})
         self.assertTrue(r["driver"])
         end, steps = self.drive(base, r)
+        # the app and the printer are named to the model API (OpenRouter shows X-Title)
+        from ai_assistant import __version__
+        self.assertEqual(self.fake.last_headers["User-Agent"], f"ai-assistant/{__version__} (3D printer)")
         self.assertTrue(end["ok"])
         self.assertEqual(steps, 2)  # a tool call, then the answer
         events = []
