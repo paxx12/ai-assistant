@@ -8,6 +8,7 @@
 #
 # What the last user message says decides the answer:
 #   ERR401 / ERR402 / ERR404 / ERR429   that HTTP error (429 with Retry-After: 7)
+#   FREEDAY      OpenRouter's 429 for the daily free-model limit (50, reset in 2 h)
 #   SLOW         waits 30 s before answering (to test Stop)
 #   CAMERA       calls the camera tool, then describes what it saw
 #   NOIMAGES     (with CAMERA) refuses a request with an image, like an API without vision
@@ -75,6 +76,18 @@ class FakeProvider:
                 last = msgs[-1] if msgs else {}
                 text = json.dumps(last)
                 names = [t["function"]["name"] for t in body.get("tools") or []]
+                if "FREEDAY" in text:
+                    payload = json.dumps({"error": {
+                        "message": "Rate limit exceeded: free-models-per-day. Add 10 credits to unlock 1000 free "
+                                   "model requests per day", "code": 429,
+                        "metadata": {"headers": {"X-RateLimit-Limit": "50", "X-RateLimit-Remaining": "0",
+                                                 "X-RateLimit-Reset": str(int((time.time() + 7200) * 1000))}}}}).encode()
+                    self.send_response(429)
+                    self.send_header("Content-Type", "application/json")
+                    self.send_header("Content-Length", str(len(payload)))
+                    self.end_headers()
+                    self.wfile.write(payload)
+                    return
                 for code in (401, 402, 404, 429):
                     if f"ERR{code}" in text:
                         payload = json.dumps({"error": {"message": f"fake error {code}", "code": code}}).encode()

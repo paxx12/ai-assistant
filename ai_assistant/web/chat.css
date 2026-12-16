@@ -348,3 +348,4 @@ button.danger:hover { background: color-mix(in srgb, var(--err) 14%, transparent
 /* many chats: the switcher and the replace dialog scroll */
 #chat-menu { max-height: min(60vh, 420px); overflow-y: auto; }
 .overlay .card { max-height: 85vh; overflow-y: auto; }
+.msg .retry + .retry { margin-left: 6px; }

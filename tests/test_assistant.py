@@ -1394,6 +1394,21 @@ class ChatTests(ProviderBase):
         tools = _json("POST", base + "/api/mcp", {"jsonrpc": "2.0", "id": 1, "method": "tools/list"})["result"]["tools"]
         self.assertFalse({"page_read", "page_click"} & {t["name"] for t in tools})
 
+    def test_daily_free_limit_is_explained(self):
+        app, base, q = self.start()
+        r = _json("POST", base + "/api/chat", {"session": "web-session-free", "message": "FREEDAY hi"})
+        with self.assertRaises(urllib.error.HTTPError) as cm:  # the model call fails: the answer ends
+            self.drive(base, r)
+        self.assertIn("free models allow", json.loads(cm.exception.read())["error"])
+        err = _json("GET", base + "/api/session/web-session-free")["messages"][-1]["error"]
+        self.assertIn("free models allow 50 requests a day", err)
+        self.assertRegex(err, r"come back in (1 h 59|2 h 0) min")
+        self.assertIn("[add credits](https://openrouter.ai/settings/credits)", err)
+        self.assertNotIn(self.SECRET, err)
+        # another API's 429: when to try again
+        msg = providers.rate_limit_message("api.example", '{"error": {"message": "slow down"}}', {"Retry-After": "7"})
+        self.assertEqual(msg, "api.example is rate limiting the requests (HTTP 429): slow down. Try again in 7 s.")
+
     def test_tool_images_are_kept_for_the_chat(self):
         app, base, q = self.start()
         jpeg = b"\xff\xd8\xff\xe0" + b"x" * 100

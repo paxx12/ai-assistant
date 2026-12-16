@@ -362,14 +362,23 @@
   function finishTurn(turn, error) {
     if (!turn) return;
     if (!turn.text && !error && !turn.start) turn.body.innerHTML = '<span class="muted">(no answer)</span>';
+    else if (!turn.text && error) turn.body.innerHTML = '';  // the error below says it
     else renderBody(turn);
     turn.el.querySelectorAll('.tool.run').forEach(function (c) { c.className = 'tool ok'; });
     if (error) {
       turn.el.classList.add('error');
       var e = document.createElement('div');
       e.className = 'err';
-      e.textContent = error;
+      e.innerHTML = inline(esc(error));  // links in the error can be clicked
       turn.el.appendChild(e);
+      if (/free models allow/.test(error) && !$('model').disabled) {  // a model that is not free goes on now
+        var m = document.createElement('button');
+        m.type = 'button';
+        m.className = 'retry';
+        m.textContent = 'Choose a model';
+        m.addEventListener('click', modelPicker);
+        turn.el.appendChild(m);
+      }
       if (!/^Interrupted/.test(error) && lastUserText) addRetry(turn.el, lastUserText);
     }
   }

@@ -278,6 +278,8 @@ def stream_chat(conn, body, timeout=120, stop=None):
             raise ProviderError(f"{p.hostname} answered with a redirect (HTTP {resp.status}); redirects are not followed.")
         if resp.status != 200:
             text = resp.read(200_000).decode("utf-8", "replace")
+            if resp.status == 429:
+                raise ProviderError(redact(rate_limit_message(p.hostname, text, dict(resp.getheaders())), key))
             raise ProviderError(f"{p.hostname}: HTTP {resp.status} {redact(_error_message(text) or text[:300], key)}")
         while True:
             if stop and stop():
@@ -304,6 +306,49 @@ def stream_chat(conn, body, timeout=120, stop=None):
             yield chunk
     finally:
         c.close()
+
+
+OPENROUTER_CREDITS_URL = "https://openrouter.ai/settings/credits"
+
+
+def _wait_text(seconds):
+    seconds = max(0, int(seconds))
+    if seconds < 90:
+        return f"{seconds} s"
+    hours, minutes = divmod((seconds + 59) // 60, 60)
+    return f"{hours} h {minutes} min" if hours else f"{minutes} min"
+
+
+def rate_limit_message(host, text, headers=None, now=None):
+    """HTTP 429 in words: which limit, when it resets, what to do now. OpenRouter puts
+    the limit and its reset (ms since the epoch) into the error's metadata."""
+    now = time.time() if now is None else now
+    message = _error_message(text)
+    hdrs = {k.lower(): v for k, v in (headers or {}).items()}
+    try:
+        meta = (json.loads(text).get("error") or {}).get("metadata") or {}
+        hdrs.update({k.lower(): v for k, v in (meta.get("headers") or {}).items()})
+    except (ValueError, AttributeError):
+        pass
+    wait = None
+    try:
+        reset = float(hdrs.get("x-ratelimit-reset", ""))
+        wait = (reset / 1000 if reset > 1e11 else reset) - now
+    except ValueError:
+        try:
+            wait = float(hdrs.get("retry-after", ""))
+        except ValueError:
+            pass
+    when = f" They come back in {_wait_text(wait)}." if wait is not None and wait > 0 else ""
+    if "free-models-per-day" in message:
+        limit = str(hdrs.get("x-ratelimit-limit") or "").strip()
+        return (f"OpenRouter's free models allow {limit + ' ' if limit.isdigit() else ''}requests a day, and today's "
+                f"are used up.{when} To go on now, [add credits]({OPENROUTER_CREDITS_URL}) (10 credits unlock 1000 "
+                "free requests a day) or choose a model that is not free.")
+    if "openrouter" in host and ("free-models-per-min" in message or "per-min" in message):
+        return f"OpenRouter's free models allow a few requests a minute, and they are used up.{when or ' Try again in a minute.'}"
+    return (f"{host} is rate limiting the requests (HTTP 429)" + (f": {message}" if message else "") + "."
+            + (when.replace("They come back", "Try again") if when else " Try again later."))
 
 
 def _error_message(text):
