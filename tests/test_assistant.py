@@ -1343,6 +1343,57 @@ class ChatTests(ProviderBase):
         self.assertTrue(err)
         self.assertIn("internal camera is off", text)
 
+    def test_page_tools_run_in_the_browser_and_clicks_can_be_allowed_for_the_chat(self):
+        app, base, q = self.start()
+        sid = "web-session-page"
+        page = 'page: Fluidd /\n[1] button "Print"'
+
+        def run(message, answer_card=None):
+            """The panel's part: drive the answer, run page actions, answer cards."""
+            r = _json("POST", base + "/api/chat", {"session": sid, "message": message})
+            turn, seen = {"turn": r["turn"], "driver": r["driver"]}, []
+            while True:
+                n = _json("POST", base + "/api/web/next", turn)
+                if n["action"] == "end":
+                    _json("POST", base + "/api/web/end", turn)
+                    return seen
+                if n["action"] == "llm":
+                    _json("POST", base + "/api/web/llm", turn)
+                    continue
+                if n["action"] == "tool":
+                    out = {}
+                    t = threading.Thread(target=lambda: out.update(
+                        _json("POST", base + "/api/web/tool", dict(turn, id=n["id"]))))
+                    t.start()
+                    deadline = time.time() + 5
+                    while t.is_alive() and time.time() < deadline:
+                        if app.confirmations and answer_card is not None:
+                            cid = next(iter(app.confirmations))
+                            seen.append(app.confirmations[cid]["public"]["summary"])
+                            _json("POST", base + "/api/confirm", dict(id=cid, **answer_card))
+                        time.sleep(0.05)
+                    t.join(5)
+                    if out.get("action") == "browser":
+                        seen.append(out["name"])
+                        text = page if out["name"] == "page_read" else "Clicked [1] \"Print\". The page now:\n" + page
+                        _json("POST", base + "/api/web/result", dict(turn, id=out["id"], text=text))
+
+        seen = run("PAGE click the first button", {"approve": True, "allow": True})
+        self.assertEqual(seen, ["page_read", "Click \u201cfirst element\u201d on this page?", "page_click"])
+        last = _json("GET", base + "/api/session/" + sid)["messages"][-1]
+        self.assertEqual(last["text"], "Clicked it.")
+        self.assertEqual([t["name"] for t in last["tools"]], ["page_read", "page_click"])
+        self.assertIn('[1] button "Print"', last["tools"][0]["output"])
+        # allowed for this chat: the next click does not ask
+        self.assertEqual(run("PAGE again", None), ["page_read", "page_click"])
+        # cleared: it asks again, and a decline is not clicked
+        _json("POST", base + "/api/chat/clear", {"id": sid})
+        self.assertEqual(run("PAGE once more", {"approve": False}),
+                         ["page_read", "Click \u201cfirst element\u201d on this page?"])
+        # an agent on a computer has no page: not offered over MCP
+        tools = _json("POST", base + "/api/mcp", {"jsonrpc": "2.0", "id": 1, "method": "tools/list"})["result"]["tools"]
+        self.assertFalse({"page_read", "page_click"} & {t["name"] for t in tools})
+
     def test_tool_images_are_kept_for_the_chat(self):
         app, base, q = self.start()
         jpeg = b"\xff\xd8\xff\xe0" + b"x" * 100

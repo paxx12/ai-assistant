@@ -30,6 +30,7 @@ behind the web interface's login (for example nginx auth_request against Moonrak
                                    another tab drives it
   POST /api/web/next               {turn, driver} -> {action: llm|tool (id)|wait|end}
   POST /api/web/release            {turn, driver}: the tab is closing; another may claim at once
+  POST /api/web/result             {turn, driver, id, text, error} -> what a page tool (page_read, page_click) gave
   POST /api/web/llm                {turn, driver} -> one model call of an answer: the text streams on
                                    the events, the answer is {tool_calls, done}
   POST /api/web/tool               {turn, driver, id} -> run one tool call the model asked for
@@ -81,6 +82,26 @@ WEB_IDLE = 90
 WEB_LEASE = 15
 WEB_MAX_STEPS = 25
 WEB_HISTORY = 40  # model messages kept between turns
+# Tools the browser runs on the page around the panel (the chat only: an agent on a
+# computer has no page). The daemon asks for the confirmation, the panel acts.
+BROWSER_TOOLS = (
+    {"name": "page_read", "tier": "read",
+     "description": "The page the user has open in the web interface (Fluidd, Mainsail, Firmware Config, ...): "
+                    "its title, open dialogs and a numbered list of the buttons, links, tabs and fields on it, "
+                    "with their state. Use the numbers with page_click. Only in the chat.",
+     "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False}},
+    {"name": "page_click", "tier": "confirm",
+     "description": "Click a button, link, tab or field of the page the user has open, by its number from "
+                    "page_read. The user confirms each click unless they allowed clicks for this chat. Returns "
+                    "the page after the click (numbers change: use the new ones). Prefer the printer tools; use "
+                    "the page when the user asks to work the web interface or no tool fits.",
+     "inputSchema": {"type": "object", "properties": {
+         "ref": {"type": "integer", "description": "The element's number from page_read"},
+         "label": {"type": "string", "description": "Its label from page_read, shown to the user"},
+         "reason": {"type": "string", "description": "Why; shown to the user"}},
+         "required": ["ref", "label", "reason"], "additionalProperties": False}},
+)
+BROWSER_NAMES = {t["name"] for t in BROWSER_TOOLS}
 TITLE_MAX = 60  # characters of a chat's name
 IMAGES_KEEP = 40  # camera snapshots kept for the chats
 IMAGE_RE = re.compile(r"^[0-9a-f]{16}\.(jpg|png)$")
@@ -169,6 +190,7 @@ class Assistant:
         self._last = threading.local()
         self.toolbox = Toolbox(cfg, self.mr, self.journal, self.confirm, self.ask, self.report)
         self.confirmations = {}
+        self.allowed = {}  # session -> kinds of action the user allowed for that chat
         self.questions = {}
         self.queue = deque()  # messages sent while a turn runs: {"id", "session", "message", "page", "time"}
         self.turn_lock = threading.Lock()
@@ -183,9 +205,12 @@ class Assistant:
     # ---- confirmations ------------------------------------------------------
 
     def confirm(self, summary, details):
+        session = self.turn["session"] if self.turn else None
+        kind = (details or {}).get("allow")
+        if kind and kind in self.allowed.get(session, ()):
+            return True  # the user allowed this kind for the chat (Allow in this chat)
         cid = secrets.token_hex(8)
         ev = threading.Event()
-        session = self.turn["session"] if self.turn else None
         public = {"type": "confirm", "id": cid, "session": session, "summary": summary,
                   "details": details, "expires": time.time() + self.cfg.confirm_timeout}
         entry = {"event": ev, "approved": False, "public": public}
@@ -248,10 +273,15 @@ class Assistant:
         entry["event"].set()
         return True
 
-    def answer(self, cid, approve):
+    def answer(self, cid, approve, allow=False):
+        """allow: also approve this kind of action (the card's `allow`) for the rest of
+        the chat, until it is cleared or deleted or the assistant restarts."""
         entry = self.confirmations.get(cid)
         if not entry:
             return False
+        kind = (entry["public"].get("details") or {}).get("allow")
+        if approve and allow and kind and entry["public"].get("session"):
+            self.allowed.setdefault(entry["public"]["session"], set()).add(kind)
         entry["approved"] = bool(approve)
         entry["event"].set()
         return True
@@ -367,6 +397,7 @@ class Assistant:
             for entry in list(self.confirmations.values()) + list(self.questions.values()):
                 if entry["public"].get("session") == sid:
                     entry["event"].set()
+            self.allowed.pop(sid, None)
             self.bus.publish({"type": "chat_deleted", "id": sid})
             return exists
 
@@ -410,6 +441,7 @@ class Assistant:
             if not os.path.exists(self._session_path(sid)):
                 return False
             self.save_session({"id": sid, "messages": []})
+            self.allowed.pop(sid, None)
             self.bus.publish({"type": "chat_cleared", "id": sid})
             return True
 
@@ -614,6 +646,7 @@ class Assistant:
                 except FileNotFoundError:
                     pass
             os.makedirs(self.cfg.sessions_dir, exist_ok=True)
+            self.allowed.clear()
             self.providers = providers.ProviderStore(self.cfg.provider_file)
             self.signin = providers.OpenRouterSignIn(self.providers, self.cfg.printer_name)
             knowledge.ensure_user_files(self.cfg)
@@ -755,6 +788,8 @@ class Assistant:
         turn = self._web_turn(turn_id)
         if turn["active"]:
             return {"action": "wait"}  # a model call or a tool still running, from this or an old tab
+        if turn.get("browser"):  # handed to the page, not back yet (e.g. the tab reloaded)
+            return dict(turn["browser"], action="browser")
         if turn["pending"]:
             return {"action": "tool", "id": next(iter(turn["pending"]))}
         last = turn["llm"][-1] if turn["llm"] else {}
@@ -807,7 +842,7 @@ class Assistant:
                 "messages": [{"role": "system", "content": prompt.system_prompt(self.cfg)}] + _recent(turn["llm"]),
                 "tools": [{"type": "function", "function": {"name": d["name"], "description": d.get("description", ""),
                                                             "parameters": d.get("inputSchema") or {"type": "object"}}}
-                          for d in self.toolbox.definitions()]}
+                          for d in list(self.toolbox.definitions()) + list(BROWSER_TOOLS)]}
         while True:
             text, calls, usage, thought, started = "", {}, None, False, False
             turn["active"] += 1
@@ -884,6 +919,8 @@ class Assistant:
             raise ValueError("No such tool call in this answer.")
         shown = results.input_text(call["arguments"])
         self._publish_turn(turn, {"type": "tool", "id": call_id, "name": call["name"], "phase": "start", "input": shown})
+        if call["name"] in BROWSER_NAMES:
+            return self._browser_tool(turn, call_id, call, shown)
         try:
             args = json.loads(call["arguments"] or "{}")
             if not isinstance(args, dict):
@@ -897,6 +934,9 @@ class Assistant:
             finally:
                 turn["active"] -= 1
                 turn["seen"] = time.time()
+        return self._finish_tool(turn, call_id, call["name"], shown, result)
+
+    def _finish_tool(self, turn, call_id, name, shown, result):
         error = bool(result.get("isError"))
         parts = []
         for c in result.get("content") or []:
@@ -913,13 +953,49 @@ class Assistant:
         turn["llm"].append({"role": "tool", "tool_call_id": call_id, "content": "\n".join(parts) or "(no output)"})
         output = results.result_text(result)
         images = [i for i in (self.save_image(m, d) for m, d in results.result_images(result)) if i]
-        entry = {"name": call["name"], "error": error, "input": shown, "output": output}
+        entry = {"name": name, "error": error, "input": shown, "output": output}
         if images:
             entry["images"] = images
         turn["reply"]["tools"].append(entry)
-        self._publish_turn(turn, {"type": "tool", "id": call_id, "name": call["name"], "phase": "end", "error": error,
+        self._publish_turn(turn, {"type": "tool", "id": call_id, "name": name, "phase": "end", "error": error,
                                   "output": output, "images": images})
         return {"error": error}
+
+    def _browser_tool(self, turn, call_id, call, shown):
+        """A page tool: confirm a click here, then hand the call to the driving tab."""
+        try:
+            args = json.loads(call["arguments"] or "{}")
+            if not isinstance(args, dict):
+                raise ValueError
+        except ValueError:
+            return self._finish_tool(turn, call_id, call["name"], shown, {
+                "content": [{"type": "text", "text": "The arguments were not a JSON object."}], "isError": True})
+        if call["name"] == "page_click":
+            label = " ".join(str(args.get("label") or "").split())[:80] or f"element {args.get('ref')}"
+            turn["active"] += 1
+            try:
+                ok = self.confirm(f"Click \u201c{label}\u201d on this page?",
+                                  {"element": args.get("ref"), "reason": str(args.get("reason") or "")[:300],
+                                   "allow": "page"})
+            finally:
+                turn["active"] -= 1
+                turn["seen"] = time.time()
+            if not ok:
+                return self._finish_tool(turn, call_id, call["name"], shown, {"content": [{"type": "text", "text":
+                    "The user declined (or did not answer in time). Do not retry unless they ask."}], "isError": True})
+        turn["browser"] = {"id": call_id, "name": call["name"], "arguments": args, "input": shown}
+        return dict(turn["browser"], action="browser")
+
+    def web_result(self, turn_id, call_id, text, error=False):
+        """What the tab got from a page tool."""
+        turn = self._web_turn(turn_id)
+        pending = turn.get("browser")
+        if not pending or pending["id"] != call_id:
+            raise ValueError("No such page action in this answer.")
+        turn["browser"] = None
+        text = results.clip(str(text or "(no output)"), 12000)
+        return self._finish_tool(turn, call_id, pending["name"], pending["input"],
+                                 {"content": [{"type": "text", "text": text}], "isError": bool(error)})
 
     def web_end(self, turn_id, error=None):
         with self.turn_lock:
@@ -1355,7 +1431,7 @@ def make_handler(app):
             if url.path == "/api/cancel":
                 return self._json(200, {"cancelled": app.cancel()})
             if url.path == "/api/confirm":
-                ok = app.answer(str(body.get("id", "")), bool(body.get("approve")))
+                ok = app.answer(str(body.get("id", "")), bool(body.get("approve")), bool(body.get("allow")))
                 return self._json(200 if ok else 404, {"ok": ok})
             if url.path == "/api/user-files":
                 try:
@@ -1406,7 +1482,7 @@ def make_handler(app):
                     if not driver:
                         return self._json(409, {"error": "Another tab is running this answer.", "driving": True})
                     return self._json(200, {"driver": driver})
-                if step not in ("next", "llm", "tool", "end", "release"):
+                if step not in ("next", "llm", "tool", "result", "end", "release"):
                     return self._json(404, {"error": "not found"})
                 app.web_driver(turn_id, body.get("driver"))
                 if step == "release":
@@ -1417,6 +1493,9 @@ def make_handler(app):
                     return self._json(200, app.web_llm(turn_id))
                 if step == "tool":
                     return self._json(200, app.web_tool(turn_id, str(body.get("id", ""))))
+                if step == "result":
+                    return self._json(200, app.web_result(turn_id, str(body.get("id", "")), body.get("text"),
+                                                          bool(body.get("error"))))
                 if step == "end":
                     return self._json(200, {"ok": app.web_end(turn_id, body.get("error"))})
             except TurnGone:

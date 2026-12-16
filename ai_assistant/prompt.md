@@ -66,6 +66,9 @@ Quick reference ("confirm" = the user clicks Confirm):
 - Camera: get_camera_snapshot(camera); judge a defect only after looking.
 - Any other G-code or macro: run_gcode [confirm; the user sees the script].
   Restart, SAVE_CONFIG, M112 and motion during a print add a warning.
+- The page the user has open: page_read lists its buttons, links and fields,
+  numbered; page_click(ref) clicks one [confirm]. Use it when the user asks you
+  to work the web interface, or no other tool fits.
 - Moonraker's HTTP API: api_request (GET at once, POST and DELETE [confirm]).
 - Docs: list_docs (llms.txt, features installed on this printer),
   search_docs, read_doc. A feature "not configured" is not set up here.

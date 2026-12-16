@@ -427,6 +427,8 @@
     var el = document.createElement('div');
     el.className = 'confirm';
     var d = ev.details || {}, details = '';
+    var allow = d.allow;  // the action may be allowed for the rest of the chat
+    if (allow) { var r = {}; Object.keys(d).forEach(function (k) { if (k !== 'allow') r[k] = d[k]; }); d = r; }
     if (d.warning) details += '<div class="warn">' + esc(d.warning) + '</div>';
     if (typeof d.gcode === 'string') {
       details += '<pre class="gcode">' + esc(d.gcode) + '</pre>';
@@ -435,7 +437,9 @@
     }
     if (Object.keys(d).length) details += '<pre>' + esc(JSON.stringify(d, null, 1)) + '</pre>';
     el.innerHTML = '<div class="q">' + esc(ev.summary) + '</div>' + details +
-      '<div class="row"><button class="primary" data-a="1">Confirm</button><button data-a="0">Decline</button>' +
+      '<div class="row"><button class="primary" data-a="1">Confirm</button>' +
+      (allow ? '<button data-a="2" title="Do not ask again for this in this chat (until it is cleared or the assistant restarts)">Allow in this chat</button>' : '') +
+      '<button data-a="0">Decline</button>' +
       '<span class="muted left"></span></div>';
     return el;
   }
@@ -447,7 +451,7 @@
     el.querySelectorAll('button').forEach(function (b) {
       b.addEventListener('click', function () {
         el.querySelectorAll('button').forEach(function (x) { x.disabled = true; });
-        api('POST', '/confirm', { id: ev.id, approve: b.dataset.a === '1' }).catch(function (e) {
+        api('POST', '/confirm', { id: ev.id, approve: b.dataset.a !== '0', allow: b.dataset.a === '2' }).catch(function (e) {
           el.querySelector('.left').textContent = e.message;
         });
       });
@@ -1436,6 +1440,78 @@
   // (the text arrives on the event stream), then runs each tool call it asked for.
   // The printer holds the turn's state and says what comes next, so a reloaded tab (or
   // another one) can take over: it claims the turn and carries on from that step.
+  // ---- the page around the panel: page_read and page_click --------------------------
+  // The panel is on the same site as the page it is in, so it can read and click that
+  // page itself. Elements are numbered on each read; a click takes a number.
+  var pageRefs = [];
+  function hostDoc() {
+    if (!embedded) throw new Error('No page: the panel is open on its own page, not beside the web interface.');
+    return window.parent.document;
+  }
+  function visible(el) {
+    var r = el.getBoundingClientRect(), cs = el.ownerDocument.defaultView.getComputedStyle(el);
+    return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none';
+  }
+  function labelOf(el) {
+    var t = el.getAttribute('aria-label') || el.innerText || el.getAttribute('placeholder') || el.title ||
+      (el.type !== 'password' ? el.value : '') || el.name || '';
+    if (!t && el.id) { var l = el.ownerDocument.querySelector('label[for="' + el.id + '"]'); if (l) t = l.innerText; }
+    return String(t).replace(/\s+/g, ' ').trim().slice(0, 80);
+  }
+  function pageRead() {
+    var d = hostDoc(), w = d.defaultView;
+    var sel = 'a[href], button, input, select, textarea, summary, [role=button], [role=tab], [role=menuitem], ' +
+      '[role=checkbox], [role=switch], [role=radio], [role=option], [role=link], [contenteditable=true]';
+    pageRefs = [];
+    var lines = [], dialogs = [];
+    Array.prototype.forEach.call(d.querySelectorAll('.v-dialog--active, [role=dialog], dialog[open], .modal.show'), function (dl) {
+      if (visible(dl) && !dl.closest('#ask-ai-root')) dialogs.push(labelOf(dl).slice(0, 200));
+    });
+    Array.prototype.forEach.call(d.querySelectorAll(sel), function (el) {
+      if (pageRefs.length >= 150 || el.closest('#ask-ai-root') || !visible(el)) return;
+      var role = el.getAttribute('role') || el.tagName.toLowerCase() + (el.type && el.tagName === 'INPUT' ? ':' + el.type : '');
+      var state = [];
+      if (el.disabled || el.getAttribute('aria-disabled') === 'true') state.push('disabled');
+      if (el.checked || el.getAttribute('aria-checked') === 'true') state.push('checked');
+      if (el.getAttribute('aria-selected') === 'true' || el.getAttribute('aria-pressed') === 'true') state.push('selected');
+      if ((el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT') && el.type !== 'password' && el.value)
+        state.push('value "' + String(el.value).slice(0, 40) + '"');
+      var r = el.getBoundingClientRect();
+      if (r.bottom < 0 || r.top > w.innerHeight) state.push('off-screen');
+      pageRefs.push(el);
+      lines.push('[' + pageRefs.length + '] ' + role + ' "' + labelOf(el) + '"' + (state.length ? ' (' + state.join(', ') + ')' : ''));
+    });
+    return 'page: ' + d.title + ' ' + w.location.pathname + w.location.hash + '\n' +
+      (dialogs.length ? 'open dialog: ' + dialogs.join(' | ') + '\n' : '') +
+      (lines.length ? lines.join('\n') : '(no buttons, links or fields)') +
+      (pageRefs.length >= 150 ? '\n(the first 150 elements)' : '');
+  }
+  function pageClick(args) {
+    var el = pageRefs[(parseInt(args.ref, 10) || 0) - 1];
+    if (!el || !el.isConnected) return Promise.reject(new Error('That element is gone: the page changed. Call page_read for new numbers.'));
+    var label = labelOf(el);
+    el.scrollIntoView({ block: 'center' });
+    if (el.focus) el.focus();
+    el.click();
+    return new Promise(function (r) { setTimeout(r, 900); }).then(function () {
+      return 'Clicked [' + args.ref + '] "' + label + '". The page now:\n' + pageRead();
+    });
+  }
+  // A page tool the printer handed to this tab: run it here, send what it gave.
+  function pageAction(call, body) {
+    var run;
+    try {
+      run = call.name === 'page_read' ? Promise.resolve(pageRead()) : pageClick(call.arguments || {});
+    } catch (e) {
+      run = Promise.reject(e);
+    }
+    return run.then(function (text) {
+      return api('POST', '/web/result', body({ id: call.id, text: text }));
+    }, function (e) {
+      return api('POST', '/web/result', body({ id: call.id, text: e.message, error: true }));
+    });
+  }
+
   var driving = null;  // {turn, driver}
 
   function driveWeb(turnId, driver) {
@@ -1447,7 +1523,10 @@
       if (driving !== me) return null;
       return api('POST', '/web/next', body()).then(function (n) {
         if (n.action === 'llm') return api('POST', '/web/llm', body()).then(loop);
-        if (n.action === 'tool') return api('POST', '/web/tool', body({ id: n.id })).then(loop);
+        if (n.action === 'tool') return api('POST', '/web/tool', body({ id: n.id })).then(function (r) {
+          return r && r.action === 'browser' ? pageAction(r, body) : null;
+        }).then(loop);
+        if (n.action === 'browser') return pageAction(n, body).then(loop);
         if (n.action === 'wait') return new Promise(function (r) { setTimeout(r, 1000); }).then(loop);
         return api('POST', '/web/end', body());
       });

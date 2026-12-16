@@ -13,6 +13,7 @@
 #   NOIMAGES     (with CAMERA) refuses a request with an image, like an API without vision
 #   CANCEL       calls cancel_print (which needs a confirmation)
 #   SHELL        asks for a shell tool that was never offered
+#   PAGE         calls page_read, then page_click on element 1, then says what it did
 #   anything else  reads the printer status once, then answers
 
 import hashlib
@@ -97,7 +98,16 @@ class FakeProvider:
                     self.wfile.write(payload)
                     return
                 call = None
-                if last.get("role") == "user" and "image_url" not in text:
+                users = [m for m in msgs if m.get("role") == "user"]
+                asked = json.dumps(users[-1].get("content")) if users else ""
+                before = next((m["tool_calls"][0]["function"]["name"] for m in reversed(msgs)
+                               if m.get("role") == "assistant" and m.get("tool_calls")), None)
+                if "PAGE" in asked and pick("page_read"):
+                    if last.get("role") == "user":
+                        call = "page_read"
+                    elif last.get("role") == "tool" and before == "page_read":
+                        call = "page_click"
+                elif last.get("role") == "user" and "image_url" not in text:
                     if "SHELL" in text:
                         call = "developer__shell"
                     elif "CANCEL" in text and pick("cancel_print"):
@@ -108,12 +118,15 @@ class FakeProvider:
                         call = pick("get_printer_status")
                 if call:
                     args = '{"reason": "test"}' if call.endswith("cancel_print") else "{}"
+                    if call == "page_click":
+                        args = json.dumps({"ref": 1, "label": "first element", "reason": "test"})
                     delta = [{"role": "assistant", "tool_calls": [{"index": 0, "id": f"call_{len(msgs)}", "type": "function",
                               "function": {"name": call, "arguments": ""}}]},
                              {"tool_calls": [{"index": 0, "function": {"arguments": args}}]}]
                     finish = "tool_calls"
                 else:
-                    answer = "I can see the image." if has_image else "Layer 12 of 200."
+                    answer = "I can see the image." if has_image else \
+                        "Clicked it." if before == "page_click" and "PAGE" in asked else "Layer 12 of 200."
                     delta = [{"role": "assistant", "content": w} for w in (answer[:6], answer[6:])]
                     finish = "stop"
                 if "THINK" in json.dumps(msgs):  # a reasoning model: its thinking comes first

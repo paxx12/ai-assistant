@@ -35,12 +35,14 @@ FAKE_FLUIDD = """<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="vi
 <style>body{margin:0;font:14px system-ui;background:#121212;color:#ddd}
 nav{position:fixed;left:0;top:0;bottom:0;width:180px;background:#1d1d1d;padding:12px}
 nav a{display:block;color:#aaa;padding:6px 0;text-decoration:none}nav a.active{color:#fff}
-main{margin-left:200px;padding:16px}.card{background:#1e1e1e;border-radius:6px;padding:12px;margin-bottom:12px}</style>
-</head><body><nav><a>Dashboard</a><a>Console</a><a class="active" aria-current="page">Tune</a><a>Jobs</a></nav>
+main{margin-left:200px;padding:16px}.card{background:#1e1e1e;border-radius:6px;padding:12px;margin-bottom:12px}
+main button{font:inherit;color:#ddd;background:#2a2a2a;border:1px solid #444;border-radius:4px;padding:4px 10px}</style>
+</head><body><nav><a href="#/">Dashboard</a><a href="#/console">Console</a><a href="#/tune" class="active" aria-current="page">Tune</a><a href="#/jobs">Jobs</a></nav>
 <main class="v-main"><h2>Tune</h2>
 <div class="card"><h3>Speed &amp; Flow</h3>Speed factor 100 % &middot; Flow factor 100 %</div>
 <div class="card"><h3>Pressure Advance</h3>T0 0.040 &middot; T1 0.050</div>
-<div class="card"><h3>Benchy.gcode</h3>Printing &middot; layer 12 / 200 &middot; 6 %</div></main>
+<div class="card"><h3>Benchy.gcode</h3>Printing &middot; layer 12 / 200 &middot; 6 %
+<p><button type="button" onclick="this.textContent='Resume'">Pause</button> <button type="button">Cancel</button></p></div></main>
 <script>document.title='U1 - Tune'; DEMO_INIT</script>
 <script src="/assistant/inject.js" defer></script></body></html>"""
 
