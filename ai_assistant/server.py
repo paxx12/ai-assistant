@@ -523,6 +523,7 @@ class Assistant:
             "settings": {"url": self.cfg.settings_url, "label": self.cfg.settings_label or "the printer's settings"}
                         if self.cfg.settings_url else None,
             "provider": self.providers.public(),
+            "plugins": self.toolbox.plugin_report,
             "busy": self.turn["session"] if self.turn else None,
             # text and tools so far, for a tab reloaded during the answer
             "web_turn": {"id": self.turn["id"], "session": self.turn["session"],

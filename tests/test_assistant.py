@@ -508,6 +508,9 @@ class HostTests(Base):
         self.assertIn("good_tool", tb.tools)
         self.assertNotIn("half_tool", tb.tools)
         self.assertNotIn("/server/files/", tb.api_deny)
+        report = {p["name"]: p for p in tb.plugin_report}
+        self.assertEqual(report["10-good"]["tools"], ["good_tool"])
+        self.assertIn("needs a file that is missing", report["20-broken"]["error"])
 
 
 class KnowledgeTests(Base):

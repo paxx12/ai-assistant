@@ -112,6 +112,7 @@ def load(toolbox, paths):
     """Load each plugin; one that fails is left out (with what it registered) and
     logged, so a broken feature leaves the others working. Returns the names loaded."""
     loaded = []
+    toolbox.plugin_report = []  # what each plugin added, or why it was left out (the status shows it)
     for path in paths or ():
         name = os.path.basename(path).rsplit(".", 1)[0]
         before = _snapshot(toolbox)
@@ -123,9 +124,31 @@ def load(toolbox, paths):
         except Exception as e:  # noqa: BLE001 - a plugin may fail in any way
             _restore(toolbox, before)
             print(f"plugin {path} left out: {type(e).__name__}: {e}", file=sys.stderr, flush=True)
+            toolbox.plugin_report.append({"name": name, "error": f"{type(e).__name__}: {e}"})
             continue
         loaded.append(name)
+        toolbox.plugin_report.append({"name": name, **_added(toolbox, before)})
     return loaded
+
+
+def _added(tb, before):
+    """What a plugin registered: its tools, and the rest in a few words."""
+    other = []
+    motion = sorted(tb.motion - before["motion"])
+    if motion:
+        other.append("motion commands: " + ", ".join(motion))
+    other += ["API: " + label for _, _, label in tb.endpoints[len(before["endpoints"]):]]
+    if len(tb.api_deny) > len(before["api_deny"]):
+        other.append("blocked API paths: " + ", ".join(tb.api_deny[len(before["api_deny"]):]))
+    if len(tb.request_checks) > len(before["request_checks"]):
+        other.append("checks API requests")
+    if len(tb.camera_checks) > len(before["camera_checks"]):
+        other.append("checks cameras")
+    if tb.filament_info is not before["filament_info"]:
+        other.append("filament per tool")
+    if tb.cfg.doc_requires is not before["doc_requires"]:
+        other.append("which documents apply")
+    return {"tools": [n for n in tb.tools if n not in before["tools"]], "other": other}
 
 
 # what a plugin can change, to undo a failed one

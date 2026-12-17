@@ -308,6 +308,7 @@ class Toolbox:
         self.filament_info = None  # fn(status, index) -> the filament of a tool
         self.tools = {t.name: t for t in self._build()}
         from . import plugins
+        self.plugin_report = []
         self.plugins_loaded = plugins.load(self, cfg.plugin_files)
 
     # ---- MCP surface -------------------------------------------------------
