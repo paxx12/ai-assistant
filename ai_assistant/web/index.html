@@ -67,6 +67,7 @@ SPDX-FileCopyrightText: Copyright (c) 2026 @paxx12
     <button type="button" role="tab" data-set="chat" aria-controls="set-chat">Chat</button>
     <button type="button" role="tab" data-set="instructions" aria-controls="set-instructions">Instructions</button>
     <button type="button" role="tab" data-set="mcp" aria-controls="set-mcp">Computer (MCP)</button>
+    <button type="button" role="tab" data-set="plugins" aria-controls="set-plugins">Plugins</button>
     <button type="button" role="tab" data-set="data" aria-controls="set-data">Data</button>
   </div>
   <section id="set-chat" role="tabpanel" hidden>
@@ -101,7 +102,10 @@ SPDX-FileCopyrightText: Copyright (c) 2026 @paxx12
     <section id="panel-codex" class="mcp" role="tabpanel" hidden></section>
     <section id="panel-opencode" class="mcp" role="tabpanel" hidden></section>
     <div id="mcp-shared" class="mcp-shared"></div>
-    <div id="mcp-plugins" class="mcp-plugins" hidden></div>
+  </section>
+  <section id="set-plugins" role="tabpanel" hidden>
+    <p class="muted">What this printer adds to the assistant&rsquo;s tools, in the chat and for agents over MCP.</p>
+    <ul id="plugins-list" class="plugins"></ul>
   </section>
   <section id="set-data" role="tabpanel" hidden>
     <p class="muted">Deletes the chats, camera images, your notes and the provider sign-in and keys on the printer, and the chat this browser remembers. Ask AI stays on. Your instructions and questions, and a model API the printer sets, are kept.</p>

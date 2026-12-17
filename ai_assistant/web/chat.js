@@ -1254,7 +1254,7 @@
   }
 
   // The settings' own tabs: Chat (the model), Instructions, Computer (MCP), Data.
-  var SET_TABS = ['chat', 'instructions', 'mcp', 'data'];
+  var SET_TABS = ['chat', 'instructions', 'mcp', 'plugins', 'data'];
   function showSet(t) {
     if (SET_TABS.indexOf(t) < 0) t = 'chat';
     try { localStorage.setItem('ask-ai-settings-tab', t); } catch (e) { /* private mode */ }
@@ -1362,22 +1362,20 @@
     renderPlugins(s.plugins || []);
   }
 
-  // Settings > Computer (MCP): the printer's plugins and what each adds, for the chat and MCP alike
+  // Settings > Plugins: the printer's plugins and what each adds, for the chat and MCP alike
   var pluginsShown = '';
   function renderPlugins(list) {
     var key = JSON.stringify(list);
     if (key === pluginsShown) return;
     pluginsShown = key;
-    var box = $('mcp-plugins');
-    box.hidden = !list.length;
-    box.innerHTML = '<h3>Plugins</h3><p class="muted">What this printer adds to the tools, here and over MCP.</p><ul>' +
+    $('plugins-list').innerHTML = !list.length ? '<li class="muted">None: the assistant has only its Klipper and Moonraker tools.</li>' :
       list.map(function (p) {
         if (p.error) return '<li class="bad"><b>' + esc(p.name) + '</b>: left out (' + esc(p.error) + ')</li>';
         var parts = (p.tools || []).map(function (t) { return '<code>' + esc(t) + '</code>'; });
         var other = (p.other || []).map(esc).join('; ');
         return '<li><b>' + esc(p.name) + '</b>' + (parts.length ? ': ' + parts.join(', ') : '') +
           (other ? '<div class="muted">' + other + '</div>' : '') + '</li>';
-      }).join('') + '</ul>';
+      }).join('');
   }
 
   function showMcp(t) {
