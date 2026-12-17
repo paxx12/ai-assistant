@@ -6,7 +6,7 @@
 # (as the host's nginx would publish it), a fake Moonraker, and a fake model API.
 #
 #   python3 dev/dev_server.py [--host 0.0.0.0] [--port 8099] [--fake-provider [--connected | --api]]
-#                             [--moonraker URL] [--inject FILE] [--docs DIR] [--plugin FILE]
+#                             [--moonraker URL] [--inject FILE] [--docs DIR] [--plugin FILE] [--plugins-d DIR]
 #
 # http://127.0.0.1:8099/assistant/ is the panel on its own page. With --inject FILE (a
 # host's injector, e.g. the firmware's inject.js) http://127.0.0.1:8099/ is a fake
@@ -59,6 +59,7 @@ def main():
     ap.add_argument("--docs", default=str(DOCS), help="llms.txt and its documents")
     ap.add_argument("--docs-d", default="", help="feature drop-ins")
     ap.add_argument("--plugin", action="append", default=[], help="a host plugin")
+    ap.add_argument("--plugins-d", default="", help="a folder of host plugins")
     ap.add_argument("--demo-session", default="", help="open the panel on this session id")
     args = ap.parse_args()
 
@@ -91,7 +92,7 @@ def main():
         print("Fake provider: use the code DEMO-CODE", flush=True)
     cfg = config.Config(moonraker_url=url, web_url=web_url, cameras={"internal": web_url + "/webcam/snapshot.jpg"},
                         state_dir=str(tmp / "state"), user_dir=str(tmp / "user"), logs_dir=str(tmp),
-                        llms_dir=args.docs, llms_d_dir=args.docs_d, plugins=args.plugin, listen_port=args.port + 1,
+                        llms_dir=args.docs, llms_d_dir=args.docs_d, plugins=args.plugin, plugins_d_dir=args.plugins_d, listen_port=args.port + 1,
                         settings_url="/assistant/#provider", settings_label="Ask AI settings")
     if args.api:
         cfg.llm_url, cfg.llm_key, cfg.llm_model = fake.url, "sk-dev-fake", "fake-model"

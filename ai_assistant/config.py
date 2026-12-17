@@ -42,6 +42,8 @@ class Config:
     settings_url: str = ""
     settings_label: str = ""
     plugins: list = field(default_factory=list)
+    # a folder of plugins (drop-ins, *.py), loaded after `plugins` in name order
+    plugins_d_dir: str = ""
     # set by a plugin: fn(requirement) -> bool for drop-ins with `requires:`
     doc_requires: object = None
     # The chat's model API, an OpenAI-compatible one. Without llm_url, the provider
@@ -55,6 +57,15 @@ class Config:
     max_chats: int = 50
     confirm_timeout: int = 180
     ask_timeout: int = 600
+
+    @property
+    def plugin_files(self):
+        """The plugins to load: those given one by one, then the folder's in name order."""
+        files = list(self.plugins)
+        if self.plugins_d_dir:
+            d = Path(self.plugins_d_dir)
+            files += sorted(str(p) for p in d.glob("*.py") if p.is_file()) if d.is_dir() else []
+        return files
 
     @property
     def tool_timeout(self):
@@ -117,6 +128,8 @@ def parser():
     p.add_argument("--settings-label", default="", metavar="TEXT", help="that page's name, for the link")
     p.add_argument("--plugin", action="append", default=[], metavar="FILE",
                    help="a Python file with register(ctx); repeat for more")
+    p.add_argument("--plugins-d", default="", metavar="DIR",
+                   help="a folder of plugins (*.py, drop-ins), loaded in name order")
     p.add_argument("--llm-url", default="", metavar="URL", help="an OpenAI-compatible API")
     p.add_argument("--llm-key", default=os.environ.get("AI_ASSISTANT_LLM_KEY", ""), metavar="KEY",
                    help="its key (or AI_ASSISTANT_LLM_KEY)")
@@ -137,5 +150,5 @@ def from_args(argv=None):
                   cameras=dict(a.camera), state_dir=a.state_dir, user_dir=a.user_dir, logs_dir=a.logs_dir,
                   llms_dir=a.docs, llms_d_dir=a.docs_d, prompt_file=a.prompt, printer_name=a.printer_name,
                   settings_url=a.settings_url, settings_label=a.settings_label,
-                  plugins=a.plugin, llm_url=url, llm_key=a.llm_key, llm_model=a.llm_model if url else "",
+                  plugins=a.plugin, plugins_d_dir=a.plugins_d, llm_url=url, llm_key=a.llm_key, llm_model=a.llm_model if url else "",
                   turn_timeout=a.turn_timeout, max_chats=max(1, a.max_chats))

@@ -41,7 +41,7 @@ The host decides every setting; the daemon reads no file of its own.
 ai-assistant --state-dir /var/lib/ai-assistant --user-dir ~/printer_data/config/ai-assistant \
   --moonraker http://127.0.0.1:7125 --web http://127.0.0.1 \
   --camera internal=http://127.0.0.1/webcam/snapshot.jpg \
-  --docs /usr/share/my-printer/llms --plugin /usr/share/my-printer/plugin.py \
+  --docs /usr/share/my-printer/llms --plugins-d /usr/share/my-printer/plugins.d \
   --llm-url https://openrouter.ai/api/v1 --llm-key sk-... --llm-model openrouter/free
 ```
 
@@ -63,6 +63,7 @@ ai-assistant --state-dir /var/lib/ai-assistant --user-dir ~/printer_data/config/
 | `--settings-url URL`, `--settings-label TEXT` | none | the host's page for these settings; the panel links it |
 | `--max-chats N` | `50` | chats kept, shared by every browser; at the limit the panel asks which one to replace |
 | `--plugin FILE` | none | a host plugin; repeat for more |
+| `--plugins-d DIR` | none | a folder of plugins (`*.py`), loaded after `--plugin` in name order; one that fails is left out and logged |
 | `--llm-url URL`, `--llm-key KEY`, `--llm-model MODEL` | none | the model API. Without it, the user connects a provider in the panel. `AI_ASSISTANT_LLM_KEY` also sets the key |
 
 A key given with `--llm-key` is visible to every local user in the process
@@ -100,6 +101,10 @@ camera is on, the rule for drop-ins with `requires:`, and the filament of each
 tool (`query_objects` and `filament`: the status shows it, its `summary` goes
 into every message, its `hotend_range` bounds the temperature tool). See
 [`ai_assistant/plugins.py`](ai_assistant/plugins.py).
+
+A firmware with several features can give each its own plugin in the
+`--plugins-d` folder, next to its documents in `--docs-d`. A plugin's tools
+are offered to the chat and to agents over MCP alike.
 
 ```python
 def register(ctx):

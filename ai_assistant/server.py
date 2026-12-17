@@ -1551,7 +1551,7 @@ def main(argv=None):
     server = ThreadingHTTPServer((cfg.listen_host, cfg.listen_port), make_handler(app))
     server.daemon_threads = True
     log(f"ai-assistant {__version__} on {cfg.listen_host}:{cfg.listen_port}, "
-        f"model API: {'command line' if cfg.llm_url else 'panel'}, plugins: {len(cfg.plugins)}")
+        f"model API: {'command line' if cfg.llm_url else 'panel'}, plugins: {', '.join(app.toolbox.plugins_loaded) or 'none'}")
     signal.signal(signal.SIGTERM, lambda *a: (app.shutdown(), sys.exit(0)))
     server.serve_forever()
 

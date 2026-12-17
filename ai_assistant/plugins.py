@@ -3,7 +3,10 @@
 
 """Plugins: what a printer or firmware adds to the generic tools.
 
-A plugin is a Python file given with `--plugin FILE`. It defines `register(ctx)`,
+A plugin is a Python file given with `--plugin FILE`, or one of the `*.py` files in
+the `--plugins-d DIR` folder, where each feature of a firmware can drop its own:
+they load in name order, and one that fails is left out. Their tools are offered
+to the chat and over MCP alike. It defines `register(ctx)`,
 called once at start with a `Context`:
 
     def register(ctx):
@@ -20,6 +23,7 @@ user clicked Confirm, and raises ToolError when they declined.
 
 import importlib.util
 import os
+import sys
 
 from .tools import Tool, ToolError
 
@@ -105,8 +109,43 @@ class Context:
 
 
 def load(toolbox, paths):
+    """Load each plugin; one that fails is left out (with what it registered) and
+    logged, so a broken feature leaves the others working. Returns the names loaded."""
+    loaded = []
     for path in paths or ():
-        spec = importlib.util.spec_from_file_location("ai_assistant_plugin_" + os.path.basename(path).split(".")[0], path)
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
-        module.register(Context(toolbox, path))
+        name = os.path.basename(path).rsplit(".", 1)[0]
+        before = _snapshot(toolbox)
+        try:
+            spec = importlib.util.spec_from_file_location("ai_assistant_plugin_" + name, path)
+            module = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(module)
+            module.register(Context(toolbox, path))
+        except Exception as e:  # noqa: BLE001 - a plugin may fail in any way
+            _restore(toolbox, before)
+            print(f"plugin {path} left out: {type(e).__name__}: {e}", file=sys.stderr, flush=True)
+            continue
+        loaded.append(name)
+    return loaded
+
+
+# what a plugin can change, to undo a failed one
+_LISTS = ("api_prefixes", "api_deny", "endpoints", "request_checks", "camera_checks")
+
+
+def _snapshot(tb):
+    return {"tools": dict(tb.tools), "motion": set(tb.motion), "status_objects": dict(tb.status_objects),
+            "filament_info": tb.filament_info, "doc_requires": tb.cfg.doc_requires,
+            **{k: list(getattr(tb, k)) for k in _LISTS}}
+
+
+def _restore(tb, s):
+    tb.tools.clear()
+    tb.tools.update(s["tools"])
+    tb.motion.clear()
+    tb.motion.update(s["motion"])
+    tb.status_objects.clear()
+    tb.status_objects.update(s["status_objects"])
+    tb.filament_info = s["filament_info"]
+    tb.cfg.doc_requires = s["doc_requires"]
+    for k in _LISTS:
+        getattr(tb, k)[:] = s[k]

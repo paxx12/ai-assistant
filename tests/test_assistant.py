@@ -444,12 +444,12 @@ class HostTests(Base):
         cfg = config.from_args(["--state-dir", "/s", "--user-dir", "/u", "--listen", "0.0.0.0:9100",
                                 "--camera", "top=http://h/top.jpg", "--camera", "side=http://h/side.jpg",
                                 "--llm-url", "https://api.example/v1/", "--llm-key", "k", "--llm-model", "m",
-                                "--printer-name", "the Voron", "--plugin", "/p.py",
+                                "--printer-name", "the Voron", "--plugin", "/p.py", "--plugins-d", "/nowhere",
                                 "--settings-url", "/settings/#ai", "--settings-label", "Settings"])
         self.assertEqual((cfg.listen_host, cfg.listen_port), ("0.0.0.0", 9100))
         self.assertEqual(list(cfg.cameras), ["top", "side"])
         self.assertEqual((cfg.llm_url, cfg.llm_key, cfg.llm_model), ("https://api.example/v1", "k", "m"))
-        self.assertEqual((cfg.printer_name, cfg.plugins, cfg.settings_url), ("the Voron", ["/p.py"], "/settings/#ai"))
+        self.assertEqual((cfg.printer_name, cfg.plugin_files, cfg.settings_url), ("the Voron", ["/p.py"], "/settings/#ai"))
         with self.assertRaises(SystemExit):  # a URL without a model
             config.from_args(["--state-dir", "/s", "--user-dir", "/u", "--llm-url", "https://x/v1"])
         with self.assertRaises(SystemExit):
@@ -489,6 +489,25 @@ class HostTests(Base):
         self.assertIn("/host-api/", tb.api_prefixes)
         self.assertTrue(knowledge.requirement_met(self.cfg, "feature.on"))
         self.assertFalse(knowledge.requirement_met(self.cfg, "feature.off"))
+
+    def test_plugin_folder_leaves_out_a_broken_plugin(self):
+        d = Path(self.tmp.name, "plugins.d")
+        d.mkdir()
+        (d / "10-good.py").write_text(
+            "def register(ctx):\n"
+            "    ctx.add_tool('good_tool', 'read', 'Works.', handler=lambda: 'ok')\n")
+        (d / "20-broken.py").write_text(
+            "def register(ctx):\n"
+            "    ctx.add_tool('half_tool', 'read', 'Never offered.', handler=lambda: 'no')\n"
+            "    ctx.deny_path('/server/files/')\n"
+            "    raise RuntimeError('needs a file that is missing')\n")
+        (d / "notes.txt").write_text("not a plugin")
+        self.cfg.plugins_d_dir = str(d)
+        tb = Toolbox(self.cfg, self.tb.mr, self.journal, lambda *a: True)
+        self.assertEqual(tb.plugins_loaded[-1:], ["10-good"])
+        self.assertIn("good_tool", tb.tools)
+        self.assertNotIn("half_tool", tb.tools)
+        self.assertNotIn("/server/files/", tb.api_deny)
 
 
 class KnowledgeTests(Base):
