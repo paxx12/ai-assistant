@@ -823,7 +823,7 @@ class SetupTests(ProviderBase):
         self.assertEqual(q["key_label"], ["Ask AI"])
         # with the printer's name and the address the panel was opened at
         named = providers.OpenRouterSignIn(self.store, "Snapmaker U1")
-        self.assertEqual(named.label("u1.home"), "Ask AI: Snapmaker U1 (u1.home)")
+        self.assertEqual(named.label("printer.local"), "Ask AI: Snapmaker U1 (printer.local)")
         self.assertEqual(named.label('evil"<x>'), "Ask AI: Snapmaker U1 (evilx)")  # only host characters
         q2 = parse_qs(urlparse(named.start("192.168.1.20")["url"]).query)
         self.assertEqual(q2["key_label"], ["Ask AI: Snapmaker U1 (192.168.1.20)"])
